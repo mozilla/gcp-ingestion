@@ -58,8 +58,17 @@ public class ParseProxy extends PTransform<PCollection<PubsubMessage>, PCollecti
       final Map<String, String> attributes = new HashMap<>(message.getAttributeMap());
 
       // Set by the Fastly WAF; always remove it so this client IP isn't propagated downstream
-      final String clientIp = StringUtils
+      final String rawClientIp = StringUtils
           .trimToNull(attributes.remove(Attribute.X_INGESTION_CLIENT_IP));
+      // Geo and ISP lookups do a DNS lookup for any value that isn't an IP literal, and
+      // direct clients can set this header, so ignore values that aren't IPs.
+      final String clientIp;
+      if (rawClientIp != null && !InetAddresses.isInetAddress(rawClientIp)) {
+        PerDocTypeCounter.inc(attributes, "fastly_path_invalid_client_ip");
+        clientIp = null;
+      } else {
+        clientIp = rawClientIp;
+      }
 
       Optional.ofNullable(attributes.get(Attribute.X_FORWARDED_FOR))
           .map(v -> Arrays.stream(v.split("\\s*,\\s*")).filter(StringUtils::isNotBlank)
