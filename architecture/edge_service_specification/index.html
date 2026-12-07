@@ -1807,6 +1807,7 @@ required group attributes {
   optional string x_telemetry_agent    // example: &quot;Glean/0.40.0 (Kotlin on Android)&quot;
   optional string x_source_tags        // example: &quot;automation, other&quot;
   optional string x_foxsec_ip_reputation // example: &quot;95&quot;
+  optional string x_ingestion_client_ip  // client IP set by the Fastly WAF, example: &quot;103.3.237.12&quot;
   optional string x_lb_tags            // example: &quot;TLSv1.3, 009C&quot;
 }
 </code></pre>
