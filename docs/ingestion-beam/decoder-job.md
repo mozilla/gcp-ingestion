@@ -38,6 +38,10 @@ These transforms are currently executed against each message in order.
      could set it themselves, which only affects geo and ISP lookups for their own submissions
 1. Remove a further `geoip_skip_entries` values if the pipeline metadata for the
    document type sets it
+   - gotcha: for apps proxied through a Fastly service with shielding, the number of Fastly
+     hops isn't fixed. A client whose nearest POP is the shield POP connects to it directly,
+     so only one Fastly IP is added and `geoip_skip_entries: 2` drops the real client IP.
+     Keep this in mind when adding new telemetry proxying apps
 1. Remove the `x_ingestion_client_ip` and `remote_addr` attributes
 
 ### GeoIsp Lookup
