@@ -172,36 +172,41 @@ public class ParseProxyTest extends TestWithDeterministicJson {
         + ",\"document_version\":\"1\"";
     final List<String> input = Arrays.asList(//
         // via fastly: client, fastly-appended client, fastly edge, forwarding rule, lb
-        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"5\"" //
-            + ",\"x_forwarded_for\":\"6, 5, 151.101.1.1, 2, 1\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"203.0.113.5\"" //
+            + ",\"x_forwarded_for\":\"203.0.113.6, 203.0.113.5, 151.101.1.1, 2, 1\"},\"payload\":\"\"}",
         // via fastly with shielding: client, edge, shield
-        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"5\"" //
-            + ",\"x_forwarded_for\":\"6, 5, 151.101.1.1, 151.101.2.2, 2, 1\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"203.0.113.5\"" //
+            + ",\"x_forwarded_for\":\"203.0.113.6, 203.0.113.5, 151.101.1.1, 151.101.2.2, 2, 1\"},\"payload\":\"\"}",
         // via fastly with shielding, shield POP is the nearest POP: client, shield
-        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"5\"" //
-            + ",\"x_forwarded_for\":\"6, 5, 151.101.2.2, 2, 1\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"203.0.113.5\"" //
+            + ",\"x_forwarded_for\":\"203.0.113.6, 203.0.113.5, 151.101.2.2, 2, 1\"},\"payload\":\"\"}",
         // client-supplied x-forwarded-for containing the client ip: last occurrence wins
-        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"5\"" //
-            + ",\"x_forwarded_for\":\"5, 6, 5, 151.101.1.1, 2, 1\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"203.0.113.5\"" //
+            + ",\"x_forwarded_for\":\"203.0.113.5, 203.0.113.6, 203.0.113.5, 151.101.1.1, 2, 1\"},\"payload\":\"\"}",
         // via fastly, client ip not appended to x-forwarded-for
-        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"5\"" //
+        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"203.0.113.5\"" //
             + ",\"x_forwarded_for\":\"151.101.1.1, 2, 1\"},\"payload\":\"\"}",
         // via fastly, with geoip_skip_entries=1 applied after the fastly hop is handled
-        "{\"attributeMap\":{" + attributes + ",\"x_ingestion_client_ip\":\"5\"" //
-            + ",\"x_forwarded_for\":\"6, 5, 151.101.1.1, 2, 1\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{" + attributes + ",\"x_ingestion_client_ip\":\"203.0.113.5\"" //
+            + ",\"x_forwarded_for\":\"203.0.113.6, 203.0.113.5, 151.101.1.1, 2, 1\"},\"payload\":\"\"}",
         // direct: unchanged behavior
         "{\"attributeMap\":{\"x_forwarded_for\":\"4, 3, 2, 1\"},\"payload\":\"\"}",
+        // header that isn't an IP literal is ignored: treated as a direct request
+        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"example.com\"" //
+            + ",\"x_forwarded_for\":\"203.0.113.6, 151.101.1.1, 2, 1\"},\"payload\":\"\"}",
         // header without x-forwarded-for is still removed
-        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"5\"},\"payload\":\"\"}");
+        "{\"attributeMap\":{\"x_ingestion_client_ip\":\"203.0.113.5\"},\"payload\":\"\"}");
 
     final List<String> expected = Arrays.asList(//
-        "{\"attributeMap\":{\"x_forwarded_for\":\"6,5\"},\"payload\":\"\"}",
-        "{\"attributeMap\":{\"x_forwarded_for\":\"6,5\"},\"payload\":\"\"}",
-        "{\"attributeMap\":{\"x_forwarded_for\":\"6,5\"},\"payload\":\"\"}",
-        "{\"attributeMap\":{\"x_forwarded_for\":\"5,6,5\"},\"payload\":\"\"}",
-        "{\"attributeMap\":{\"x_forwarded_for\":\"5\"},\"payload\":\"\"}",
-        "{\"attributeMap\":{" + attributes + ",\"x_forwarded_for\":\"6\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_forwarded_for\":\"203.0.113.6,203.0.113.5\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_forwarded_for\":\"203.0.113.6,203.0.113.5\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_forwarded_for\":\"203.0.113.6,203.0.113.5\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_forwarded_for\":\"203.0.113.5,203.0.113.6,203.0.113.5\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_forwarded_for\":\"203.0.113.5\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{" + attributes
+            + ",\"x_forwarded_for\":\"203.0.113.6\"},\"payload\":\"\"}",
         "{\"attributeMap\":{\"x_forwarded_for\":\"4,3\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_forwarded_for\":\"203.0.113.6,151.101.1.1\"},\"payload\":\"\"}",
         "{\"attributeMap\":{},\"payload\":\"\"}");
 
     final PCollection<String> output = pipeline //
@@ -218,7 +223,9 @@ public class ParseProxyTest extends TestWithDeterministicJson {
     Assert.assertEquals(1,
         counterValue(result, "unknown_namespace/unknown_doctype/fastly_path_client_ip_not_in_xff"));
     Assert.assertEquals(1, counterValue(result, "test/geoip_skip_v1/fastly_path"));
-    Assert.assertEquals(1, counterValue(result, "unknown_namespace/unknown_doctype/direct_path"));
+    Assert.assertEquals(2, counterValue(result, "unknown_namespace/unknown_doctype/direct_path"));
+    Assert.assertEquals(1,
+        counterValue(result, "unknown_namespace/unknown_doctype/fastly_path_invalid_client_ip"));
   }
 
   private static long counterValue(PipelineResult result, String name) {
