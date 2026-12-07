@@ -1,6 +1,7 @@
 package com.mozilla.telemetry.decoder;
 
 import com.google.common.annotations.VisibleForTesting;
+import com.google.common.net.InetAddresses;
 import com.mozilla.telemetry.ingestion.core.Constant.Attribute;
 import com.mozilla.telemetry.ingestion.core.schema.PipelineMetadataStore;
 import com.mozilla.telemetry.ingestion.core.schema.PipelineMetadataStore.PipelineMetadata;
@@ -57,6 +58,19 @@ public class ParseProxy extends PTransform<PCollection<PubsubMessage>, PCollecti
       // Copy attributes
       final Map<String, String> attributes = new HashMap<>(message.getAttributeMap());
 
+      // Set by the Fastly WAF; always remove it so this client IP isn't propagated downstream
+      final String rawClientIp = StringUtils
+          .trimToNull(attributes.remove(Attribute.X_INGESTION_CLIENT_IP));
+      // Geo and ISP lookups do a DNS lookup for any value that isn't an IP literal, and
+      // direct clients can set this header, so ignore values that aren't IPs.
+      final String clientIp;
+      if (rawClientIp != null && !InetAddresses.isInetAddress(rawClientIp)) {
+        PerDocTypeCounter.inc(attributes, "fastly_path_invalid_client_ip");
+        clientIp = null;
+      } else {
+        clientIp = rawClientIp;
+      }
+
       Optional.ofNullable(attributes.get(Attribute.X_FORWARDED_FOR))
           .map(v -> Arrays.stream(v.split("\\s*,\\s*")).filter(StringUtils::isNotBlank)
               .collect(Collectors.toList()))
@@ -75,6 +89,34 @@ public class ParseProxy extends PTransform<PCollection<PubsubMessage>, PCollecti
               xff.remove(xff.size() - 1);
               // Remove global forwarding rule IP
               xff.remove(xff.size() - 1);
+            }
+
+            // Requests through our Fastly WAF carry X-Ingestion-Client-IP; remove the Fastly
+            // hops so downstream transforms read the real client IP from the end. We use our own
+            // header name rather than Fastly-Client-IP, which other Fastly services may already
+            // be sending us. Requests sent directly to the load balancer have no such header and
+            // are unaffected, so both paths can be served while the WAF is rolled out.
+            if (clientIp != null) {
+              PerDocTypeCounter.inc(attributes, "fastly_path");
+              // Our WAF sets X-Ingestion-Client-IP only on the first Fastly hop, so it is the
+              // client IP even when shielding adds a second Fastly hop. Fastly appends it to
+              // X-Forwarded-For, so drop every entry after its last occurrence: that removes
+              // the Fastly edge and shield IPs however many hops there were.
+              final int clientIndex = xff.lastIndexOf(clientIp);
+              if (clientIndex >= 0) {
+                xff.subList(clientIndex + 1, xff.size()).clear();
+              } else {
+                // Fastly didn't append the client IP, e.g. for plain HTTP, since Fastly only
+                // appends it for TLS connections: drop the Fastly edge IP and append the client
+                // IP so downstream transforms read it from the end.
+                PerDocTypeCounter.inc(attributes, "fastly_path_client_ip_not_in_xff");
+                if (!xff.isEmpty()) {
+                  xff.remove(xff.size() - 1);
+                }
+                xff.add(clientIp);
+              }
+            } else {
+              PerDocTypeCounter.inc(attributes, "direct_path");
             }
 
             if (schemasLocation != null) {
