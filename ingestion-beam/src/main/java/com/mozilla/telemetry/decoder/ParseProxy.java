@@ -106,8 +106,9 @@ public class ParseProxy extends PTransform<PCollection<PubsubMessage>, PCollecti
               if (clientIndex >= 0) {
                 xff.subList(clientIndex + 1, xff.size()).clear();
               } else {
-                // Fallback if Fastly didn't append the client IP: drop the Fastly edge IP and
-                // append the client IP so downstream transforms read it from the end.
+                // Fastly didn't append the client IP, e.g. for plain HTTP, since Fastly only
+                // appends it for TLS connections: drop the Fastly edge IP and append the client
+                // IP so downstream transforms read it from the end.
                 PerDocTypeCounter.inc(attributes, "fastly_path_client_ip_not_in_xff");
                 if (!xff.isEmpty()) {
                   xff.remove(xff.size() - 1);

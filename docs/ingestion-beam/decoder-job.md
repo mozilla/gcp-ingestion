@@ -31,7 +31,8 @@ These transforms are currently executed against each message in order.
    `x_forwarded_for`, remove the last value and append it. Messages are counted as
    `fastly_path` or `direct_path`, with additional counters:
    - `fastly_path_client_ip_not_in_xff`: `x_ingestion_client_ip` wasn't in `x_forwarded_for`,
-     which is expected to stay at zero if Fastly appends the client IP as expected
+     which is expected for plain HTTP requests since Fastly only appends the client IP for TLS
+     connections
    - `fastly_path_invalid_client_ip`: `x_ingestion_client_ip` wasn't an IP address and was
      ignored, so the message was handled as `direct_path`
    - only our WAF sets `X-Ingestion-Client-IP`; clients sending directly to the load balancer
