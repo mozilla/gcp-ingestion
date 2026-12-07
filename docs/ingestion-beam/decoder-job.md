@@ -25,10 +25,15 @@ These transforms are currently executed against each message in order.
 
 1. Remove the last two values from `x_forwarded_for` (a Google load balancer IP added by nginx,
    and a forwarding rule IP added by the Google load balancer)
-1. If the `x_ingestion_client_ip` attribute is present, the request came through the Fastly
-   WAF: remove every value after the last occurrence of `x_ingestion_client_ip` (the Fastly
-   edge and, with shielding, shield IPs). If it isn't in `x_forwarded_for`, remove the last
-   value and append it. Messages are counted as `fastly_path` or `direct_path`
+1. If the `x_ingestion_client_ip` attribute is present and is an IP address, the request came
+   through the Fastly WAF: remove every value after the last occurrence of
+   `x_ingestion_client_ip` (the Fastly edge and, with shielding, shield IPs). If it isn't in
+   `x_forwarded_for`, remove the last value and append it. Messages are counted as
+   `fastly_path` or `direct_path`, with additional counters:
+   - `fastly_path_client_ip_not_in_xff`: `x_ingestion_client_ip` wasn't in `x_forwarded_for`,
+     which is expected to stay at zero if Fastly appends the client IP as expected
+   - `fastly_path_invalid_client_ip`: `x_ingestion_client_ip` wasn't an IP address and was
+     ignored, so the message was handled as `direct_path`
    - only our WAF sets `X-Ingestion-Client-IP`; clients sending directly to the load balancer
      could set it themselves, which only affects geo and ISP lookups for their own submissions
 1. Remove a further `geoip_skip_entries` values if the pipeline metadata for the
