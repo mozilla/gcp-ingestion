@@ -91,12 +91,20 @@ public class ParseProxy extends PTransform<PCollection<PubsubMessage>, PCollecti
             // served at the same time while the WAF is rolled out.
             if (clientIp != null) {
               PerDocTypeCounter.inc(attributes, "fastly_path");
-              if (!xff.isEmpty()) {
-                // Remove Fastly edge IP
-                xff.remove(xff.size() - 1);
-              }
-              // Fastly normally appends the client IP to X-Forwarded-For; avoid duplicating it
-              if (xff.isEmpty() || !xff.get(xff.size() - 1).equals(clientIp)) {
+              // Our WAF sets X-Ingestion-Client-IP only on the first Fastly hop, so it is the
+              // client IP even when shielding adds a second Fastly hop. Fastly appends it to
+              // X-Forwarded-For, so drop every entry after its last occurrence: that removes
+              // the Fastly edge and shield IPs however many hops there were.
+              final int clientIndex = xff.lastIndexOf(clientIp);
+              if (clientIndex >= 0) {
+                xff.subList(clientIndex + 1, xff.size()).clear();
+              } else {
+                // Fallback if Fastly didn't append the client IP: drop the Fastly edge IP and
+                // append the client IP so downstream transforms read it from the end.
+                PerDocTypeCounter.inc(attributes, "fastly_path_client_ip_not_in_xff");
+                if (!xff.isEmpty()) {
+                  xff.remove(xff.size() - 1);
+                }
                 xff.add(clientIp);
               }
             } else {
