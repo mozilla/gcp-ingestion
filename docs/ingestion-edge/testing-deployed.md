@@ -13,6 +13,20 @@ integration tests don't cover the full request path.
   deploys separately.
 - Stage runs on fewer pods and nodes than prod, so load results don't carry over.
 
+## Running the Checks
+
+```bash
+# status code checks, prints a run id
+ingestion-edge/tests/deployed/run.sh -H incoming.telemetry.allizom.org
+
+# compare TLS versions and ciphers with prod
+ingestion-edge/tests/deployed/run.sh -T incoming.telemetry.mozilla.org
+```
+
+Then set the run id in `ingestion-edge/tests/deployed/verify.sql` and run it to
+check client IP and geo handling. It reads `payload_bytes_error`, which needs
+restricted access.
+
 ## Test Requests
 
 - Set `X-Debug-ID: <run>/<case>` on every request to find them in

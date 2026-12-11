@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# Checks against a deployed edge. See docs/ingestion-edge/testing-deployed.md.
+#
+# Usage: run.sh [-H host] [-D direct_host] [-T tls_reference_host] [-r run] [-n repeat]
+#   -H  host to test (default: incoming.telemetry.allizom.org)
+#   -D  optional second host to compare against (e.g. bypassing a CDN)
+#   -T  optional host to compare TLS versions and ciphers with
+#   -r  run id used in X-Debug-ID (default: edge-<UTC timestamp>)
+#   -n  requests per check (default: 3)
+#
+# Status codes are checked here. Header and geo handling is checked afterwards
+# with verify.sql, using the printed run id.
+set -euo pipefail
+
+HOST="incoming.telemetry.allizom.org"
+DIRECT_HOST=""
+TLS_REFERENCE=""
+RUN="edge-$(date -u +%Y%m%d-%H%M)"
+REPEAT=3
+while getopts "H:D:T:r:n:" opt; do
+  case "$opt" in
+    H) HOST="$OPTARG" ;;
+    D) DIRECT_HOST="$OPTARG" ;;
+    T) TLS_REFERENCE="$OPTARG" ;;
+    r) RUN="$OPTARG" ;;
+    n) REPEAT="$OPTARG" ;;
+    *) sed -n '2,10p' "$0"; exit 2 ;;
+  esac
+done
+
+SPOOF_IP="203.0.113.99"   # documentation range; must never show up in results
+CLIENT_XFF="198.51.100.7" # documentation range
+MAX_BODY=1000000          # accepted
+OVER_LIMIT=1100000        # rejected with 413
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+FAILURES=0
+
+submit_path() {
+  # invalid doctype: lands in payload_bytes_error, not in live tables
+  echo "/submit/telemetry/$(uuidgen)/edge-test/Firefox/77.0a1/default/20200415104457?v=4"
+}
+
+# check <name> <expected status> <curl args...>; repeats and reports any mismatch
+check() {
+  local name="$1" expected="$2" codes=() code
+  shift 2
+  for _ in $(seq 1 "$REPEAT"); do
+    code=$(curl -4 -s -o /dev/null -w "%{http_code}" -m 120 "$@" || echo "000")
+    codes+=("$code")
+  done
+  if printf '%s\n' "${codes[@]}" | grep -qv "^${expected}$"; then
+    FAILURES=$((FAILURES + 1))
+    printf 'FAIL  %-36s expected %s, got %s\n' "$name" "$expected" "${codes[*]}"
+  else
+    printf 'ok    %-36s %s\n' "$name" "$expected"
+  fi
+}
+
+# tagged requests checked later with verify.sql
+path_checks() {
+  local label="$1" host="$2" scheme
+  for scheme in https http; do
+    check "$label/$scheme-baseline" 200 -X POST -d '{}' \
+      -H "X-Debug-ID: $RUN/$label-$scheme-baseline" "$scheme://$host$(submit_path)"
+  done
+  check "$label/client-xff" 200 -X POST -d '{}' -H "X-Forwarded-For: $CLIENT_XFF" \
+    -H "X-Debug-ID: $RUN/$label-client-xff" "https://$host$(submit_path)"
+  check "$label/spoofed-client-ip" 200 -X POST -d '{}' -H "X-Ingestion-Client-IP: $SPOOF_IP" \
+    -H "X-Debug-ID: $RUN/$label-spoofed-client-ip" "https://$host$(submit_path)"
+}
+
+echo "RUN=$RUN HOST=$HOST${DIRECT_HOST:+ DIRECT_HOST=$DIRECT_HOST}"
+echo "version: $(curl -4 -s -m 10 "https://$HOST/__version__")"
+echo
+
+echo "== Request path (verify with verify.sql)"
+path_checks main "$HOST"
+if [[ -n "$DIRECT_HOST" ]]; then path_checks direct "$DIRECT_HOST"; fi
+
+echo "== Routes and methods"
+U="https://$HOST"
+check post 200 -X POST -d '{}' -H "X-Debug-ID: $RUN/post" "$U$(submit_path)"
+check put 200 -X PUT -d '{}' -H "X-Debug-ID: $RUN/put" "$U$(submit_path)"
+check get-stub 200 -H "X-Debug-ID: $RUN/get-stub" "$U/stub/v8/1/$RUN"
+check cors-preflight 204 -X OPTIONS -H "Origin: https://example.com" \
+  -H "Access-Control-Request-Method: POST" "$U$(submit_path)"
+check get-submit 405 -X GET "$U$(submit_path)"
+check unknown-route 404 -X POST -d '{}' "$U/edge-test-unknown-route"
+
+echo "== Bodies"
+printf '{"test": "%s"}' "$RUN" | gzip >"$TMP/body.gz"
+check gzip 200 -X POST --data-binary @"$TMP/body.gz" -H "Content-Encoding: gzip" \
+  -H "X-Debug-ID: $RUN/gzip" "$U$(submit_path)"
+check chunked 200 -X POST -d '{}' -H "Transfer-Encoding: chunked" \
+  -H "X-Debug-ID: $RUN/chunked" "$U$(submit_path)"
+check expect-100-continue 200 -X POST -d '{}' -H "Expect: 100-continue" \
+  -H "X-Debug-ID: $RUN/expect" "$U$(submit_path)"
+head -c "$MAX_BODY" /dev/urandom >"$TMP/max"
+head -c "$OVER_LIMIT" /dev/urandom >"$TMP/over"
+check size-max 200 -X POST --data-binary @"$TMP/max" -H "X-Debug-ID: $RUN/size-max" "$U$(submit_path)"
+check size-over-limit 413 -X POST --data-binary @"$TMP/over" "$U$(submit_path)"
+head -c 200000 /dev/urandom >"$TMP/slow"
+check slow-upload 200 -X POST --data-binary @"$TMP/slow" --limit-rate 5k \
+  -H "X-Debug-ID: $RUN/slow-upload" "$U$(submit_path)"
+
+echo "== Caching"
+cached=0
+for _ in 1 2 3; do
+  if curl -4 -s -D - -o /dev/null -m 10 "$U/stub/v8/1/$RUN-cache" | grep -qi '^x-cache: .*hit'; then
+    cached=1
+  fi
+done
+if ((cached)); then
+  FAILURES=$((FAILURES + 1)); echo "FAIL  repeated GET served from cache"
+else
+  echo "ok    repeated GET not cached"
+fi
+
+if [[ -n "$TLS_REFERENCE" ]]; then
+  echo "== TLS (protocol cipher combos offered by one host only)"
+  ciphers=$(openssl ciphers 'ALL:@SECLEVEL=0' | tr ':' '\n' | grep -v '^TLS_')
+  for h in "$HOST" "$TLS_REFERENCE"; do
+    for p in tls1 tls1_1 tls1_2; do
+      for c in $ciphers; do
+        if openssl s_client -connect "$h:443" -servername "$h" "-$p" -cipher "$c:@SECLEVEL=0" \
+          </dev/null 2>/dev/null | grep -q "^New, TLS"; then
+          echo "$p $c"
+        fi
+      done
+    done | sort >"$TMP/tls-$h"
+  done
+  echo "only on $HOST:";          comm -23 "$TMP/tls-$HOST" "$TMP/tls-$TLS_REFERENCE"
+  echo "only on $TLS_REFERENCE:"; comm -13 "$TMP/tls-$HOST" "$TMP/tls-$TLS_REFERENCE"
+fi
+
+echo
+echo "RUN=$RUN, $FAILURES failed checks. Verify request handling with verify.sql."
+exit $((FAILURES > 0))
