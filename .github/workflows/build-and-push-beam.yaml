@@ -1,0 +1,75 @@
+name: Build and Push ingestion-beam
+
+# Temporary trigger for MZCLD-5116. Nothing reads these artifacts yet; Jenkins
+# still builds the Flex Templates that are deployed.
+on:
+  push:
+    branches:
+      - MZCLD-5116-flex-templates
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    strategy:
+      matrix:
+        include:
+          - class: ContextualServicesReporter
+            name: contextualservicesreporter
+          - class: Decoder
+            name: decoder
+          - class: Republisher
+            name: republisher
+    permissions:
+      contents: read
+      id-token: write
+    uses: mozilla/deploy-actions/.github/workflows/build-and-push.yml@d57875ce343a114e5287b8033a8590e4d473dffe  # v6.10.2
+    with:
+      # No `environment` on the temp branch: the build environment accepts main only.
+      image_name: ${{ matrix.name }}
+      gar_name: ingestion-beam-prod
+      project_id: moz-fx-data-beam-prod-11f7
+      image_build_context: ./
+      dockerfile_path: ./ingestion-beam/Dockerfile
+      docker_build_args: FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.mozilla.telemetry.${{ matrix.class }}
+
+  templates:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REPOSITORY: us-docker.pkg.dev/moz-fx-data-beam-prod-11f7/ingestion-beam-prod
+      BUCKET: moz-fx-data-beam-prod-11f7-flex-templates
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093  # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCPV2_GITHUB_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: artifact-writer@moz-fx-data-beam-prod-11f7.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db  # v3.0.1
+      - name: Write the Flex Template spec files
+        run: |
+          set -euo pipefail
+          build_id="$(git rev-parse --short=10 HEAD)"
+          for name in contextualservicesreporter decoder republisher; do
+            image="${REPOSITORY}/${name}:${build_id}"
+            spec="gs://${BUCKET}/${name}/flex-templates/${build_id}.json"
+            # The reporter needs public IP addresses, as in the Jenkins build.
+            flags=(--disable-public-ips)
+            if [[ "${name}" == contextualservicesreporter ]]; then
+              flags=()
+            fi
+            gcloud artifacts docker images describe "${image}" --format='value(image_summary.digest)'
+            if gcloud storage ls "${spec}" >/dev/null 2>&1; then
+              echo "spec file exists: ${spec}"
+            else
+              gcloud dataflow flex-template build "${spec}" \
+                --image "${image}" --sdk-language JAVA "${flags[@]}"
+            fi
+          done
