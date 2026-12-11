@@ -1,0 +1,84 @@
+# Testing a Deployed Edge
+
+Checks for changes that affect how requests reach the edge or how the edge and
+decoder handle them, for example the CDN in front of the edge, the load
+balancer, the nginx sidecar, header handling, or `ParseProxy`. Unit and
+integration tests don't cover the full request path.
+
+## Environments
+
+- Stage: `incoming.telemetry.allizom.org`, `download-stats.allizom.org`
+- Prod: `incoming.telemetry.mozilla.org` (for comparison only, no test traffic)
+- Stage deploys are manual; check `/__version__` before testing. The decoder
+  deploys separately.
+- Stage runs on fewer pods and nodes than prod, so load results don't carry over.
+
+## Running the Checks
+
+```bash
+# status code checks, prints a run id
+ingestion-edge/tests/deployed/run.sh -H incoming.telemetry.allizom.org
+
+# compare TLS versions and ciphers with prod
+ingestion-edge/tests/deployed/run.sh -T incoming.telemetry.mozilla.org
+```
+
+For intermittent errors, run low-rate requests with varying idle gaps for an
+hour or more; it writes one CSV row per request, including the CDN node that
+served it:
+
+```bash
+ingestion-edge/tests/deployed/soak.sh -H incoming.telemetry.allizom.org -t 3600
+```
+
+Then set the run id in `ingestion-edge/tests/deployed/verify.sql` and run it to
+check client IP and geo handling. It reads `payload_bytes_error`, which needs
+restricted access.
+
+## Test Requests
+
+- Set `X-Debug-ID: <run>/<case>` on every request to find them in
+  `payload_bytes_raw` and `payload_bytes_error`.
+- Use an invalid document type, so requests land in `payload_bytes_error` after
+  `ParseProxy` and the geo lookups, not in the live tables.
+- Force IPv4 (`curl -4`).
+
+## Request Path and Headers
+
+- The last `x_forwarded_for` entry is the tester's IP, over HTTPS and plain HTTP.
+- A client-supplied `X-Forwarded-For` doesn't change which entry is used.
+- A client-supplied `X-Ingestion-Client-IP` is never used.
+- Routes and methods work: `POST`, `PUT`, `GET /stub/...`, CORS preflight.
+- Responses aren't cached.
+- Request headers are kept as attributes.
+- Compressed, chunked and `Expect: 100-continue` bodies are accepted.
+- Error codes are unchanged (413, 404, 405).
+
+## Data and Privacy
+
+- Geo matches the tester's location.
+- Decoded tables gain no IP address columns.
+- New logs are reviewed for IP addresses, URLs and retention before prod.
+
+## TLS and Certificates
+
+- Compare TLS versions and ciphers with prod, weighted by prod `x_lb_tags`.
+- Check the certificate chain, since older clients may not trust newer roots.
+- Test on the real hostnames. OpenSSL 3 needs `-cipher '...:@SECLEVEL=0'` to
+  test TLS 1.0 and 1.1.
+
+## Request Size
+
+- Send bodies up to and just over the size limit, uncompressed and compressed.
+- Send slow uploads (`curl --limit-rate`) to check timeouts.
+
+## Load
+
+- Compare per-pod throughput and latency with and without the change.
+- Use a realistic mix of sizes, namespaces and compression with synthetic
+  payloads.
+- Generate load from cloud VMs; `ingestion-edge/tests/load` can be reused.
+
+## Monitoring and Alerts
+
+- Monitoring and alerts cover any new layer before prod traffic uses it.
