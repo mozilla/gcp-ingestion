@@ -23,6 +23,14 @@ ingestion-edge/tests/deployed/run.sh -H incoming.telemetry.allizom.org
 ingestion-edge/tests/deployed/run.sh -T incoming.telemetry.mozilla.org
 ```
 
+For intermittent errors, run low-rate requests with varying idle gaps for an
+hour or more; it writes one CSV row per request, including the CDN node that
+served it:
+
+```bash
+ingestion-edge/tests/deployed/soak.sh -H incoming.telemetry.allizom.org -t 3600
+```
+
 Then set the run id in `ingestion-edge/tests/deployed/verify.sql` and run it to
 check client IP and geo handling. It reads `payload_bytes_error`, which needs
 restricted access.

@@ -117,6 +117,18 @@ else
   echo "ok    repeated GET not cached"
 fi
 
+echo "== Parallel requests"
+burst_codes=$(seq 1 50 | xargs -P 25 -I{} curl -4 -s -o /dev/null -w "%{http_code}\n" -m 120 \
+  -X POST -d '{}' -H "X-Debug-ID: $RUN/burst" \
+  "$U/submit/telemetry/$RUN-{}/edge-test/Firefox/77.0a1/default/20200415104457?v=4" || true)
+burst_failed=$(grep -vc '^200$' <<<"$burst_codes" || true)
+if ((burst_failed)); then
+  FAILURES=$((FAILURES + 1))
+  echo "FAIL  burst: $burst_failed of 50 parallel requests not 200: $(sort <<<"$burst_codes" | uniq -c | tr -s ' ' | tr '\n' ' ')"
+else
+  echo "ok    burst: 50 parallel requests"
+fi
+
 if [[ -n "$TLS_REFERENCE" ]]; then
   echo "== TLS (protocol cipher combos offered by one host only)"
   ciphers=$(openssl ciphers 'ALL:@SECLEVEL=0' | tr ':' '\n' | grep -v '^TLS_')
