@@ -1,4 +1,5 @@
 -- Lost and duplicated requests for a soak.sh run. Set run to the printed RUN id.
+-- Uses payload_bytes_raw, since the decoder removes duplicate document ids.
 -- Compare distinct_requests with the number of 200 responses per path in the
 -- CSV: fewer means accepted requests were lost, more means requests that got an
 -- error response were still stored. duplicates > 0 means a request was stored
@@ -11,7 +12,7 @@ SELECT
   COUNT(DISTINCT x_debug_id) AS distinct_requests,
   COUNT(*) - COUNT(DISTINCT x_debug_id) AS duplicates
 FROM
-  `moz-fx-data-shar-nonprod-efed.payload_bytes_error.telemetry`
+  `moz-fx-data-shar-nonprod-efed.payload_bytes_raw.telemetry`
 WHERE
   DATE(submission_timestamp) >= DATE_SUB(CURRENT_DATE(), INTERVAL 2 DAY)
   AND STARTS_WITH(x_debug_id, CONCAT(run, '/'))

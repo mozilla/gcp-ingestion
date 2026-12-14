@@ -44,8 +44,8 @@ ingestion-edge/tests/deployed/soak.sh -c 1 -t 900
 ```
 
 Then set the run id in `ingestion-edge/tests/deployed/verify.sql` and run it to
-check client IP and geo handling. It reads `payload_bytes_error`, which needs
-restricted access. Use `cdn-logs.sql` to check CDN logs for the run.
+check client IP and geo handling. It reads `payload_bytes_raw` and
+`payload_bytes_error`, which need restricted access. Use `cdn-logs.sql` to check CDN logs for the run.
 
 ## Test Requests
 
@@ -58,7 +58,7 @@ restricted access. Use `cdn-logs.sql` to check CDN logs for the run.
 
 ## Request Path and Headers
 
-- The last `x_forwarded_for` entry is the tester's IP, over HTTPS and plain HTTP.
+- Geo is the tester's location, over HTTPS and plain HTTP.
 - A client-supplied `X-Forwarded-For` doesn't change which entry is used.
 - A client-supplied `X-Ingestion-Client-IP` is never used.
 - Routes and methods work: `POST`, `PUT`, `GET /stub/...`, CORS preflight.

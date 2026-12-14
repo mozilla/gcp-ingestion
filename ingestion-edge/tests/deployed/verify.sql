@@ -1,41 +1,64 @@
 -- Verify request handling for a run.sh run. Set run to the printed RUN id.
--- Every case should end with the same client IP (the tester's) in
--- x_forwarded_for, and the spoofed IP 203.0.113.99 must not appear.
+-- payload_bytes_raw keeps x_forwarded_for as received; the decoder removes it
+-- after the geo lookup, so payload_bytes_error only has the resulting geo.
+-- Every case should resolve to the same location (the tester's), and the
+-- spoofed IP 203.0.113.99 must not appear. Documentation range IPs have no geo,
+-- so geo would be missing if a spoofed or client-supplied IP had been used.
 DECLARE run STRING DEFAULT 'edge-YYYYMMDD-HHMM';
 
-WITH requests AS (
+WITH raw AS (
   SELECT
     SPLIT(x_debug_id, '/')[SAFE_OFFSET(1)] AS test_case,
-    x_forwarded_for,
-    ARRAY_REVERSE(SPLIT(REPLACE(x_forwarded_for, ' ', ''), ','))[SAFE_OFFSET(0)] AS client_ip,
-    geo_country,
-    geo_city
+    COUNT(*) AS received,
+    LOGICAL_AND(NOT REGEXP_CONTAINS(IFNULL(x_forwarded_for, ''), r'203\.0\.113\.99')) AS no_spoofed_ip,
+    ANY_VALUE(x_forwarded_for) AS x_forwarded_for
+  FROM
+    `moz-fx-data-shar-nonprod-efed.payload_bytes_raw.telemetry`
+  WHERE
+    DATE(submission_timestamp) >= DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY)
+    AND STARTS_WITH(x_debug_id, CONCAT(run, '/'))
+  GROUP BY
+    test_case
+),
+decoded AS (
+  -- deduplicated by document id, so repeated requests count once
+  SELECT
+    SPLIT(x_debug_id, '/')[SAFE_OFFSET(1)] AS test_case,
+    COUNT(*) AS decoded_rows,
+    ARRAY_AGG(DISTINCT CONCAT(IFNULL(geo_country, '?'), '/', IFNULL(geo_city, '?'))) AS locations
   FROM
     `moz-fx-data-shar-nonprod-efed.payload_bytes_error.telemetry`
   WHERE
     DATE(submission_timestamp) >= DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY)
     AND STARTS_WITH(x_debug_id, CONCAT(run, '/'))
+  GROUP BY
+    test_case
 ),
 expected AS (
-  -- the most common client IP in the run is the tester's
-  SELECT APPROX_TOP_COUNT(client_ip, 1)[OFFSET(0)].value AS client_ip FROM requests
+  -- the most common location in the run is the tester's
+  SELECT
+    APPROX_TOP_COUNT(location, 1)[OFFSET(0)].value AS location
+  FROM
+    decoded,
+    UNNEST(locations) AS location
 )
 SELECT
   test_case,
-  COUNT(*) AS n,
-  LOGICAL_AND(
-    requests.client_ip = expected.client_ip
-    AND NOT REGEXP_CONTAINS(IFNULL(x_forwarded_for, ''), r'203\.0\.113\.99')
-  ) AS pass,
-  ANY_VALUE(requests.client_ip) AS client_ip,
-  ANY_VALUE(x_forwarded_for) AS x_forwarded_for,
-  ANY_VALUE(geo_country) AS geo_country,
-  ANY_VALUE(geo_city) AS geo_city
+  received,
+  decoded_rows,
+  IFNULL(no_spoofed_ip, FALSE)
+  AND ARRAY_LENGTH(locations) = 1
+  AND locations[OFFSET(0)] = expected.location
+  AND NOT STARTS_WITH(expected.location, '?') AS pass,
+  ARRAY_TO_STRING(locations, ', ') AS location,
+  x_forwarded_for
 FROM
-  requests
+  raw
+FULL JOIN
+  decoded
+USING
+  (test_case)
 CROSS JOIN
   expected
-GROUP BY
-  test_case
 ORDER BY
   test_case;
