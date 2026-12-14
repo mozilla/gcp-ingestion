@@ -32,12 +32,12 @@ ingestion-edge/tests/deployed/run.sh -D <origin host>
 
 Run the checks for each host.
 
-For intermittent errors, run low-rate requests with varying idle gaps for an
-hour or more; it writes one CSV row per request, including the CDN node that
-served it:
+For intermittent errors, run low-rate requests with idle gaps around common
+idle timeouts (600-620 s) for about 90 minutes; it writes one CSV row per
+request, including the CDN node that served it:
 
 ```bash
-ingestion-edge/tests/deployed/soak.sh -H incoming.telemetry.allizom.org -t 3600
+ingestion-edge/tests/deployed/soak.sh -H incoming.telemetry.allizom.org
 ```
 
 To test a deploy or restart, send requests at a fixed gap while it runs, then
