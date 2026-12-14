@@ -24,6 +24,10 @@ ingestion-edge/tests/deployed/run.sh -T incoming.telemetry.mozilla.org
 
 # same checks over IPv6, if the host has an AAAA record
 ingestion-edge/tests/deployed/run.sh -6
+
+# also send requests directly to the origin, bypassing the CDN, and check that
+# client IP headers sent there are dropped
+ingestion-edge/tests/deployed/run.sh -D <origin host>
 ```
 
 Run the checks for each host.
@@ -60,7 +64,8 @@ check client IP and geo handling. It reads `payload_bytes_raw` and
 
 - Geo is the tester's location, over HTTPS and plain HTTP.
 - A client-supplied `X-Forwarded-For` doesn't change which entry is used.
-- A client-supplied `X-Ingestion-Client-IP` is never used.
+- A client-supplied `X-Ingestion-Client-IP` is never used, through the CDN or
+  sent directly to the origin.
 - Routes and methods work: `POST`, `PUT`, `GET /stub/...`, CORS preflight.
 - Responses aren't cached.
 - Request headers are kept as attributes.

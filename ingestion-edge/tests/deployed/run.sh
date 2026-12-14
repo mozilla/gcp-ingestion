@@ -3,7 +3,8 @@
 #
 # Usage: run.sh [-H host] [-D direct_host] [-T tls_reference_host] [-r run] [-n repeat] [-6]
 #   -H  host to test (default: incoming.telemetry.allizom.org)
-#   -D  optional second host to compare against (e.g. bypassing a CDN)
+#   -D  optional host that bypasses the CDN (the origin load balancer); also
+#       checks that client IP headers sent to it directly are dropped
 #   -T  optional host to compare TLS versions and ciphers with
 #   -r  run id used in X-Debug-ID (default: edge-<UTC timestamp>)
 #   -n  requests per check (default: 3)
@@ -28,7 +29,7 @@ while getopts "H:D:T:r:n:6" opt; do
     r) RUN="$OPTARG" ;;
     n) REPEAT="$OPTARG" ;;
     6) IP="-6" ;;
-    *) sed -n '2,11p' "$0"; exit 2 ;;
+    *) sed -n '2,12p' "$0"; exit 2 ;;
   esac
 done
 
@@ -84,7 +85,21 @@ echo
 
 echo "== Request path (verify with verify.sql)"
 path_checks main "$HOST"
-if [[ -n "$DIRECT_HOST" ]]; then path_checks direct "$DIRECT_HOST"; fi
+if [[ -n "$DIRECT_HOST" ]]; then
+  path_checks direct "$DIRECT_HOST"
+  echo "== Client IP headers sent directly to the origin (verify with verify.sql)"
+  # Only the CDN may set these. Sent directly, they must be dropped, so geo is
+  # still the tester's and the spoofed IP is never used.
+  D="$DIRECT_HOST"
+  check direct/spoofed-client-ip-http 200 -X POST -d '{}' -H "X-Ingestion-Client-IP: $SPOOF_IP" \
+    -H "X-Debug-ID: $RUN/direct-spoofed-client-ip-http" "http://$D$(submit_path)"
+  check direct/spoofed-client-ip-tls 200 -X POST -d '{}' -H "X-Ingestion-Client-IP: $SPOOF_IP" \
+    -H "X-Ingestion-Client-TLS: spoofed" \
+    -H "X-Debug-ID: $RUN/direct-spoofed-client-ip-tls" "https://$D$(submit_path)"
+  check direct/spoofed-wrong-token 200 -X POST -d '{}' -H "X-Ingestion-Client-IP: $SPOOF_IP" \
+    -H "X-Fastly-Request: not-the-token" \
+    -H "X-Debug-ID: $RUN/direct-spoofed-wrong-token" "https://$D$(submit_path)"
+fi
 
 echo "== Routes and methods"
 U="https://$HOST"
