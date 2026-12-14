@@ -21,7 +21,12 @@ ingestion-edge/tests/deployed/run.sh -H incoming.telemetry.allizom.org
 
 # compare TLS versions and ciphers with prod
 ingestion-edge/tests/deployed/run.sh -T incoming.telemetry.mozilla.org
+
+# same checks over IPv6, if the host has an AAAA record
+ingestion-edge/tests/deployed/run.sh -6
 ```
+
+Run the checks for each host.
 
 For intermittent errors, run low-rate requests with varying idle gaps for an
 hour or more; it writes one CSV row per request, including the CDN node that
@@ -31,9 +36,16 @@ served it:
 ingestion-edge/tests/deployed/soak.sh -H incoming.telemetry.allizom.org -t 3600
 ```
 
+To test a deploy or restart, send requests at a fixed gap while it runs, then
+check for lost and duplicated requests with `soak.sql`:
+
+```bash
+ingestion-edge/tests/deployed/soak.sh -c 1 -t 900
+```
+
 Then set the run id in `ingestion-edge/tests/deployed/verify.sql` and run it to
 check client IP and geo handling. It reads `payload_bytes_error`, which needs
-restricted access.
+restricted access. Use `cdn-logs.sql` to check CDN logs for the run.
 
 ## Test Requests
 
@@ -41,7 +53,8 @@ restricted access.
   `payload_bytes_raw` and `payload_bytes_error`.
 - Use an invalid document type, so requests land in `payload_bytes_error` after
   `ParseProxy` and the geo lookups, not in the live tables.
-- Force IPv4 (`curl -4`).
+- Force IPv4 (`curl -4`), and test IPv6 separately.
+- Set `User-Agent: edge-test/<run>` to find requests in CDN logs.
 
 ## Request Path and Headers
 
@@ -53,6 +66,9 @@ restricted access.
 - Request headers are kept as attributes.
 - Compressed, chunked and `Expect: 100-continue` bodies are accepted.
 - Error codes are unchanged (413, 404, 405).
+- HTTP/1.0, HTTP/1.1 and HTTP/2 work, and IPv6 if offered.
+- The longest URLs and headers seen in prod are within the new layer's limits.
+- Added latency is small, compared with requests that bypass the new layer.
 
 ## Data and Privacy
 
@@ -72,6 +88,22 @@ restricted access.
 - Send bodies up to and just over the size limit, uncompressed and compressed.
 - Send slow uploads (`curl --limit-rate`) to check timeouts.
 
+## Logs
+
+- Every test request shows up in the new logs (`cdn-logs.sql`).
+- Estimate log volume from the average row size and prod requests per day, and
+  include ingestion cost, not only storage.
+- Decide on sampling, e.g. all errors and flagged requests plus a share of the
+  rest, and drop fields nobody uses.
+
+## Deploys and Failures
+
+- Run `soak.sh -c 1` during a deploy and a pod restart: no errors, no lost or
+  duplicated requests.
+- Check what clients get when the origin is down or slow, since clients only
+  retry on some status codes, and whether failed requests are retried.
+- Test the rollback, e.g. pointing DNS back, and how long it takes.
+
 ## Load
 
 - Compare per-pod throughput and latency with and without the change.
@@ -82,3 +114,12 @@ restricted access.
 ## Monitoring and Alerts
 
 - Monitoring and alerts cover any new layer before prod traffic uses it.
+- Certificate expiry is monitored.
+
+## Rules
+
+- Base rate limits on per-client request rates in prod, allowing for bursts at
+  shutdown and many clients sharing one IP.
+- Check how telemetry clients are classified before blocking anything.
+- Review rules in log mode on prod traffic first.
+- Keep thresholds, exceptions and test payloads out of public docs.

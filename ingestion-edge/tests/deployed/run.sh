@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Checks against a deployed edge. See docs/ingestion-edge/testing-deployed.md.
 #
-# Usage: run.sh [-H host] [-D direct_host] [-T tls_reference_host] [-r run] [-n repeat]
+# Usage: run.sh [-H host] [-D direct_host] [-T tls_reference_host] [-r run] [-n repeat] [-6]
 #   -H  host to test (default: incoming.telemetry.allizom.org)
 #   -D  optional second host to compare against (e.g. bypassing a CDN)
 #   -T  optional host to compare TLS versions and ciphers with
 #   -r  run id used in X-Debug-ID (default: edge-<UTC timestamp>)
 #   -n  requests per check (default: 3)
+#   -6  use IPv6 instead of IPv4
 #
 # Status codes are checked here. Header and geo handling is checked afterwards
-# with verify.sql, using the printed run id.
+# with verify.sql, using the printed run id. All requests use the User-Agent
+# edge-test/<run>, to find them in CDN logs (see cdn-logs.sql).
 set -euo pipefail
 
 HOST="incoming.telemetry.allizom.org"
@@ -17,14 +19,16 @@ DIRECT_HOST=""
 TLS_REFERENCE=""
 RUN="edge-$(date -u +%Y%m%d-%H%M)"
 REPEAT=3
-while getopts "H:D:T:r:n:" opt; do
+IP="-4"
+while getopts "H:D:T:r:n:6" opt; do
   case "$opt" in
     H) HOST="$OPTARG" ;;
     D) DIRECT_HOST="$OPTARG" ;;
     T) TLS_REFERENCE="$OPTARG" ;;
     r) RUN="$OPTARG" ;;
     n) REPEAT="$OPTARG" ;;
-    *) sed -n '2,10p' "$0"; exit 2 ;;
+    6) IP="-6" ;;
+    *) sed -n '2,11p' "$0"; exit 2 ;;
   esac
 done
 
@@ -32,9 +36,11 @@ SPOOF_IP="203.0.113.99"   # documentation range; must never show up in results
 CLIENT_XFF="198.51.100.7" # documentation range
 MAX_BODY=1000000          # accepted
 OVER_LIMIT=1100000        # rejected with 413
+UA="edge-test/$RUN"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 FAILURES=0
+SENT=0 # HTTP requests sent, to compare with CDN log rows
 
 submit_path() {
   # invalid doctype: lands in payload_bytes_error, not in live tables
@@ -46,7 +52,8 @@ check() {
   local name="$1" expected="$2" codes=() code
   shift 2
   for _ in $(seq 1 "$REPEAT"); do
-    code=$(curl -4 -s -o /dev/null -w "%{http_code}" -m 120 "$@" || echo "000")
+    SENT=$((SENT + 1))
+    code=$(curl "$IP" -A "$UA" -s -o /dev/null -w "%{http_code}" -m 120 "$@" || echo "000")
     codes+=("$code")
   done
   if printf '%s\n' "${codes[@]}" | grep -qv "^${expected}$"; then
@@ -71,7 +78,8 @@ path_checks() {
 }
 
 echo "RUN=$RUN HOST=$HOST${DIRECT_HOST:+ DIRECT_HOST=$DIRECT_HOST}"
-echo "version: $(curl -4 -s -m 10 "https://$HOST/__version__")"
+SENT=$((SENT + 1))
+echo "version: $(curl "$IP" -A "$UA" -s -m 10 "https://$HOST/__version__")"
 echo
 
 echo "== Request path (verify with verify.sql)"
@@ -87,6 +95,10 @@ check cors-preflight 204 -X OPTIONS -H "Origin: https://example.com" \
   -H "Access-Control-Request-Method: POST" "$U$(submit_path)"
 check get-submit 405 -X GET "$U$(submit_path)"
 check unknown-route 404 -X POST -d '{}' "$U/edge-test-unknown-route"
+
+echo "== HTTP versions"
+check http1.0 200 --http1.0 -X POST -d '{}' -H "X-Debug-ID: $RUN/http1.0" "$U$(submit_path)"
+check http2 200 --http2 -X POST -d '{}' -H "X-Debug-ID: $RUN/http2" "$U$(submit_path)"
 
 echo "== Bodies"
 printf '{"test": "%s"}' "$RUN" | gzip >"$TMP/body.gz"
@@ -107,7 +119,8 @@ check slow-upload 200 -X POST --data-binary @"$TMP/slow" --limit-rate 5k \
 echo "== Caching"
 cached=0
 for _ in 1 2 3; do
-  if curl -4 -s -D - -o /dev/null -m 10 "$U/stub/v8/1/$RUN-cache" | grep -qi '^x-cache: .*hit'; then
+  SENT=$((SENT + 1))
+  if curl "$IP" -A "$UA" -s -D - -o /dev/null -m 10 "$U/stub/v8/1/$RUN-cache" | grep -qi '^x-cache: .*hit'; then
     cached=1
   fi
 done
@@ -118,7 +131,8 @@ else
 fi
 
 echo "== Parallel requests"
-burst_codes=$(seq 1 50 | xargs -P 25 -I{} curl -4 -s -o /dev/null -w "%{http_code}\n" -m 120 \
+SENT=$((SENT + 50))
+burst_codes=$(seq 1 50 | xargs -P 25 -I{} curl "$IP" -A "$UA" -s -o /dev/null -w "%{http_code}\n" -m 120 \
   -X POST -d '{}' -H "X-Debug-ID: $RUN/burst" \
   "$U/submit/telemetry/$RUN-{}/edge-test/Firefox/77.0a1/default/20200415104457?v=4" || true)
 burst_failed=$(grep -vc '^200$' <<<"$burst_codes" || true)
@@ -128,6 +142,17 @@ if ((burst_failed)); then
 else
   echo "ok    burst: 50 parallel requests"
 fi
+
+echo "== Latency (median of 10 small requests, seconds)"
+for h in "$HOST" ${DIRECT_HOST:+"$DIRECT_HOST"}; do
+  times=()
+  for _ in $(seq 1 10); do
+    SENT=$((SENT + 1))
+    times+=("$(curl "$IP" -A "$UA" -s -o /dev/null -w "%{time_total}" -m 30 -X POST -d '{}' \
+      -H "X-Debug-ID: $RUN/latency" "https://$h$(submit_path)" || echo "30")")
+  done
+  echo "      $h $(printf '%s\n' "${times[@]}" | sort -n | sed -n '5p')"
+done
 
 if [[ -n "$TLS_REFERENCE" ]]; then
   echo "== TLS (protocol cipher combos offered by one host only)"
@@ -147,5 +172,6 @@ if [[ -n "$TLS_REFERENCE" ]]; then
 fi
 
 echo
-echo "RUN=$RUN, $FAILURES failed checks. Verify request handling with verify.sql."
+echo "RUN=$RUN, $FAILURES failed checks, $SENT requests sent."
+echo "Verify request handling with verify.sql and CDN logs with cdn-logs.sql."
 exit $((FAILURES > 0))

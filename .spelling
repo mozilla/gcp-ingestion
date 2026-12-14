@@ -126,5 +126,6 @@ CDN
 CORS
 hostnames
 IPv4
+IPv6
 OpenSSL
 VMs
