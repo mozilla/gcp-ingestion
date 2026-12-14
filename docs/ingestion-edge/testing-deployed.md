@@ -84,7 +84,10 @@ check client IP and geo handling. It reads `payload_bytes_raw` and
 ## TLS and Certificates
 
 - Compare TLS versions and ciphers with prod, weighted by prod `x_lb_tags`.
-- Check the certificate chain, since older clients may not trust newer roots.
+  For ciphers only prod offers, check that clients using them can fall back,
+  e.g. clients preferring `ChaCha20` still get `AES-GCM`.
+- Check the certificate chain matches prod, since older clients may not trust
+  newer roots.
 - Test on the real hostnames. OpenSSL 3 needs `-cipher '...:@SECLEVEL=0'` to
   test TLS 1.0 and 1.1.
 

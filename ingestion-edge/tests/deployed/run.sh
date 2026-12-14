@@ -171,19 +171,46 @@ done
 
 if [[ -n "$TLS_REFERENCE" ]]; then
   echo "== TLS (protocol cipher combos offered by one host only)"
+  # prints "New, <protocol>, Cipher is <cipher>" for a handshake
+  negotiated() {
+    openssl s_client -connect "$1:443" -servername "$1" "${@:2}" </dev/null 2>/dev/null |
+      grep -m 1 "^New, " || true
+  }
   ciphers=$(openssl ciphers 'ALL:@SECLEVEL=0' | tr ':' '\n' | grep -v '^TLS_')
+  suites=$(openssl ciphers -s -tls1_3 | tr ':' '\n')
   for h in "$HOST" "$TLS_REFERENCE"; do
-    for p in tls1 tls1_1 tls1_2; do
-      for c in $ciphers; do
-        if openssl s_client -connect "$h:443" -servername "$h" "-$p" -cipher "$c:@SECLEVEL=0" \
-          </dev/null 2>/dev/null | grep -q "^New, TLS"; then
-          echo "$p $c"
+    {
+      for p in tls1 tls1_1 tls1_2; do
+        for c in $ciphers; do
+          if negotiated "$h" "-$p" -cipher "$c:@SECLEVEL=0" | grep -q "^New, TLS"; then
+            echo "$p $c"
+          fi
+        done
+      done
+      for c in $suites; do
+        if negotiated "$h" -tls1_3 -ciphersuites "$c" | grep -q "^New, TLS"; then
+          echo "tls1_3 $c"
         fi
       done
-    done | sort >"$TMP/tls-$h"
+    } | sort >"$TMP/tls-$h"
   done
   echo "only on $HOST:";          comm -23 "$TMP/tls-$HOST" "$TMP/tls-$TLS_REFERENCE"
   echo "only on $TLS_REFERENCE:"; comm -13 "$TMP/tls-$HOST" "$TMP/tls-$TLS_REFERENCE"
+
+  # clients without AES hardware often prefer ChaCha20; they need a fallback
+  echo "== TLS 1.2 client preferring ChaCha20, then AES-GCM"
+  for h in "$HOST" "$TLS_REFERENCE"; do
+    printf '      %-40s %s\n' "$h" "$(negotiated "$h" -tls1_2 \
+      -cipher 'ECDHE-RSA-CHACHA20-POLY1305:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-SHA')"
+  done
+
+  # older clients only trust older roots, so the chain should match
+  echo "== Certificate chain (subject <- issuer)"
+  for h in "$HOST" "$TLS_REFERENCE"; do
+    echo "      $h"
+    openssl s_client -connect "$h:443" -servername "$h" -showcerts </dev/null 2>/dev/null |
+      awk '/^ *[0-9]+ s:/ {sub(/^ *[0-9]+ s:/, ""); s = $0} /^ *i:/ {sub(/^ *i:/, ""); print "        " s " <- " $0}'
+  done
 fi
 
 echo
