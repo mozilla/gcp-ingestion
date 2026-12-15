@@ -1,0 +1,43 @@
+name: Build and Push ingestion-beam
+
+# Publishes one Flex Template image per ingestion-beam job class
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "checkstyle/**"
+      - "ingestion-beam/**"
+      - "ingestion-core/**"
+      - "pom.xml"
+
+# One run at a time, so `latest` ends on the newest build.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    strategy:
+      matrix:
+        include:
+          - class: ContextualServicesReporter
+            name: contextualservicesreporter
+          - class: Decoder
+            name: decoder
+          - class: Republisher
+            name: republisher
+    permissions:
+      contents: read
+      id-token: write
+    uses: mozilla/deploy-actions/.github/workflows/build-and-push.yml@d57875ce343a114e5287b8033a8590e4d473dffe  # v6.10.2
+    with:
+      # The artifact-writer service account only trusts jobs in the `build` environment.
+      environment: build
+      image_name: ${{ matrix.name }}
+      gar_name: ingestion-beam-prod
+      project_id: moz-fx-data-beam-prod-11f7
+      image_build_context: ./
+      dockerfile_path: ./ingestion-beam/Dockerfile
+      docker_build_args: FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.mozilla.telemetry.${{ matrix.class }}
+      should_tag_latest: true
