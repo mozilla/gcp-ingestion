@@ -228,6 +228,38 @@ public class ParseProxyTest extends TestWithDeterministicJson {
         counterValue(result, "unknown_namespace/unknown_doctype/fastly_path_invalid_client_ip"));
   }
 
+  @Test
+  public void testClientTlsReplacesLbTags() {
+    final List<String> input = Arrays.asList(//
+        // via fastly: the load balancer only sees fastly's tls connection
+        "{\"attributeMap\":{\"x_ingestion_client_tls\":\"TLSv1, ECDHE-RSA-AES128-SHA\"" //
+            + ",\"x_lb_tags\":\"TLSv1.3, 1302, v2\"},\"payload\":\"\"}",
+        // via fastly, plain http from the client
+        "{\"attributeMap\":{\"x_ingestion_client_tls\":\", \"" //
+            + ",\"x_lb_tags\":\"TLSv1.3, 1302, v2\"},\"payload\":\"\"}",
+        // blank header is ignored and removed
+        "{\"attributeMap\":{\"x_ingestion_client_tls\":\" \"" //
+            + ",\"x_lb_tags\":\"TLSv1.2, c02f, v2\"},\"payload\":\"\"}",
+        // direct
+        "{\"attributeMap\":{\"x_lb_tags\":\"TLSv1.2, c02f, v2\"},\"payload\":\"\"}");
+
+    final List<String> expected = Arrays.asList(//
+        "{\"attributeMap\":{\"x_lb_tags\":\"TLSv1, ECDHE-RSA-AES128-SHA, v3\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_lb_tags\":\", , v3\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_lb_tags\":\"TLSv1.2, c02f, v2\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_lb_tags\":\"TLSv1.2, c02f, v2\"},\"payload\":\"\"}");
+
+    final PCollection<String> output = pipeline //
+        .apply(Create.of(input)) //
+        .apply(InputFileFormat.json.decode()) //
+        .apply(ParseProxy.of(null)) //
+        .apply(OutputFileFormat.json.encode());
+
+    PAssert.that(output).containsInAnyOrder(expected);
+
+    pipeline.run();
+  }
+
   private static long counterValue(PipelineResult result, String name) {
     return StreamSupport.stream(result.metrics()
         .queryMetrics(MetricsFilter.builder()

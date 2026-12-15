@@ -43,7 +43,11 @@ These transforms are currently executed against each message in order.
      hops isn't fixed. A client whose nearest POP is the shield POP connects to it directly,
      so only one Fastly IP is added and `geoip_skip_entries: 2` drops the real client IP.
      Keep this in mind when adding new apps that proxy telemetry
-1. Remove the `x_ingestion_client_ip` and `remote_addr` attributes
+1. Replace `x_lb_tags` with `x_ingestion_client_tls` (the client's TLS version and cipher, set by
+   the Fastly WAF) plus a `v3` marker if present, since behind Fastly the load balancer only sees
+   Fastly's TLS connection. The cipher is an `OpenSSL` name, e.g.
+   `TLSv1.2, ECDHE-RSA-AES128-GCM-SHA256, v3`, instead of the load balancer's hex code
+1. Remove the `x_ingestion_client_ip`, `x_ingestion_client_tls` and `remote_addr` attributes
 
 ### GeoIsp Lookup
 
