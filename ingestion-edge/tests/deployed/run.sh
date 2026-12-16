@@ -35,7 +35,7 @@ done
 
 SPOOF_IP="203.0.113.99"   # documentation range; must never show up in results
 CLIENT_XFF="198.51.100.7" # documentation range
-MAX_BODY=1000000          # accepted
+MAX_BODY=1048576          # accepted: nginx default client_max_body_size 1m (1 MiB)
 OVER_LIMIT=1100000        # rejected with 413
 UA="edge-test/$RUN"
 TMP=$(mktemp -d)
