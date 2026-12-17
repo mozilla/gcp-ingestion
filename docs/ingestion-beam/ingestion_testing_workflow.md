@@ -42,7 +42,7 @@ about the sandbox environment that is provided by data operations.
 - Update the BigQuery table in the current project using `bin/update-bq-table`.
   - This may take several minutes. Read the script for usage information.
   - **Warning:** the script currently runs `bq rm -rf` on the dataset on every invocation, even with the default `OVERWRITE=0`, so use a dataset that holds nothing you need.
-  - Each namespace will be given its own dataset and each document type its own table.
+  - All tables are created in a single dataset (`test_ingestion` by default, set via `DATASET`); each document type and version gets its own table named `<namespace>__<doctype>_v<version>`.
 - Verify that tables have been updated by viewing the BigQuery console.
 - Download a copy of sampled documents using `bin/download-document-sample`
   - Upload this to your project's data bucket e.g. `gs://$PROJECT/data/`
