@@ -40,8 +40,6 @@ is set):
 
 1. Consume messages from the job's input Pub/Sub topic (see [Deployment
    topology](#deployment-topology))
-1. Deduplicate message by `uri` (which generally contains `docId`)
-   - Disabled for stub-installer, which does not include a UUID in the URI
 1. Perform GeoIP lookup and drop `x_forwarded_for` and `remote_addr` and
    optionally `geo_city` based on population
 1. Parse the `uri` attribute to determine document type, etc.
