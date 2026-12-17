@@ -115,6 +115,9 @@ required group attributes {
   optional string geo_subdivision1           // from geoip lookup
   optional string geo_subdivision2           // from geoip lookup
   optional string geo_city                   // from geoip lookup
+  optional string isp_name                   // from geoip isp lookup
+  optional string isp_organization           // from geoip isp lookup
+  optional string isp_db_version             // from geoip isp lookup
   required string submission_timestamp       // from edge metadata
   optional string date                       // header from client
   optional string dnt                        // header from client
