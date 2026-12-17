@@ -65,9 +65,6 @@ parameterized by topic arguments and the `--logIngestionEnabled` /
 
 All messages that are rejected at any step of the Data Flow above will be
 forwarded to a PubSub error topic for backfill and monitoring purposes.
-If we determine that a message has already been successfully processed
-based on `docId`, we drop the duplicated body and publish just the metadata
-to the error topic.
 
 #### Error message schema
 
@@ -155,12 +152,9 @@ method, to ensure ack'd messages are fully delivered.
 
 ### Deduplication
 
-Each `uri` will be allowed through "at least once", and only be
-rejected as a duplicate if we have completed delivery of a message with the
-same `uri`. We assume that each `uri` contains a UUID that uniquely identifies
-the document.
+The Decoder does not deduplicate messages (Redis-based deduplication was
+removed in 2021). Deduplication happens downstream in BigQuery: `copy_deduplicate`
+copies each day from the `*_live` tables to the `*_stable` tables and keeps one
+row per `document_id`.
 "Exactly once" semantics can be applied to derived data sets using SQL in
 BigQuery, and GroupByKey in Beam and Spark.
-
-Note that deduplication is only provided with a "best effort" quality of service
-using a 10 minute window.
