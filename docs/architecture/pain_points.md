@@ -6,7 +6,7 @@ _This page is a historical engineering log, largely written in 2019 and last rev
 
 # App Engine
 
-*Note: no current pipeline component runs on App Engine; the production Ingestion Edge runs on Kubernetes (see [Architecture Overview](overview.md) and [Differences from AWS](differences_from_aws.md)).*
+_Note: no current pipeline component runs on App Engine; the production Ingestion Edge runs on Kubernetes (see [Architecture Overview](overview.md))._
 
 For network-bound applications it can be prohibitively expensive. A PubSub push
 subscription application that decodes protobuf and forwards messages to the
