@@ -167,6 +167,10 @@ public class MessageScrubber {
       .put("com-codeedge-childrenfence", "2034078") //
       .put("coverage", "SVCSE-4447") //
       .put("com-lk00-top", "2094874") //
+      .put("app-lolifox-browser", "2101145") //
+      .put("flowerbrowser-crashreporter", "2101146") //
+      .put("com-whatsapp", "2101147") //
+      .put("org-mozilla-firefoxxx", "2101148") //
       .build();
 
   private static final Map<KV<String, String>, String> IGNORED_NAMESPACES_AND_DOCTYPES = ImmutableMap
