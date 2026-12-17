@@ -27,7 +27,7 @@ about the sandbox environment that is provided by data operations.
 
 - Download the latest schemas from `mozilla-pipeline-schemas` using `bin/download-schemas`.
   - This script may also inject testing resources into the resulting archive.
-  - A `schemas.tar.gz` will appear at the project root.
+  - A `schemas.tar.gz` will appear in the `ingestion-beam/` directory.
 - Copy generated BigQuery schemas using `bin/copy-bq-schemas`.
   - Schemas will be written to `bq-schemas/` with a `.bq` extension
   - Schemas can be generated directly from JSON Schema (requires `jsonschema-transpiler` and `jq`) using `bin/generate-bq-schemas`
