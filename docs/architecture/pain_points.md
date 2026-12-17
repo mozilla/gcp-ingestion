@@ -2,7 +2,11 @@
 
 A running list of things that are suboptimal in GCP.
 
+_This page is a historical engineering log, largely written in 2019 and last revised in 2021 (see [PR #1789](https://github.com/mozilla/gcp-ingestion/pull/1789)); it does not reflect later architecture changes. See [Architecture Overview](overview.md) for the current architecture._
+
 # App Engine
+
+_Note: no current pipeline component runs on App Engine; the production Ingestion Edge runs on Kubernetes (see [Architecture Overview](overview.md))._
 
 For network-bound applications it can be prohibitively expensive. A PubSub push
 subscription application that decodes protobuf and forwards messages to the
