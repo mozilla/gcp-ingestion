@@ -55,6 +55,7 @@ is set):
    or to have specific fields redacted
 1. Validate the schema of the body
 1. Extract user agent information and drop `user_agent`
+1. Normalize attributes (`normalized_channel`, `normalized_os`, etc.)
 1. Sanitize metadata based on per-document type configuration
 1. Add metadata fields to message
 1. Write message to the job's PubSub decoded topic (`<family>-decoded`)
