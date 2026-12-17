@@ -30,7 +30,7 @@ about the sandbox environment that is provided by data operations.
   - A `schemas.tar.gz` will appear at the project root.
 - Copy generated BigQuery schemas using `bin/copy-bq-schemas`.
   - Schemas will be written to `bq-schemas/` with a `.bq` extension
-  - Schemas can be generated directly from JSON Schema using `bin/generate-bq-schemas`
+  - Schemas can be generated directly from JSON Schema (requires `jsonschema-transpiler` and `jq`) using `bin/generate-bq-schemas`
   ```
   bq-schemas/
   ├── activity-stream.impression-stats.1.bq
