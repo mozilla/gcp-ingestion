@@ -41,6 +41,13 @@ Accept optional configuration for:
 - The triggering frequency for writing to BigQuery, when output mode is
   `file_loads`
 
+In `ingestion-sink`, `file_loads` mode writes `.ndjson` files to Cloud Storage
+and publishes a notification per blob to PubSub. Separate sink instances
+consume the notifications and run BigQuery load jobs. `mixed` mode uses both
+streaming inserts and load jobs and requires `OUTPUT_BUCKET`; it uses
+`OUTPUT_TOPIC` for notifications if set, otherwise each instance submits its own
+load jobs.
+
 ### Coerce Types
 
 Reprocess the JSON payload in each message to match the schema of the
