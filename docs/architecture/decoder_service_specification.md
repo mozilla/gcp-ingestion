@@ -35,7 +35,8 @@ fail at startup:
   attributes: `user_agent`, `x_forwarded_for`. `x_forwarded_for` should hold
   only the client IP; if it has more than one entry, the decoder drops the
   last two as load balancer IPs. `submission_timestamp` is stamped by the
-  decoder from Pub/Sub's publishTime if not already set.
+  decoder from Pub/Sub's publishTime if not already set, so an existing
+  value is preserved on replay.
 
 ## Data Flow
 
