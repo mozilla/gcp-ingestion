@@ -30,7 +30,7 @@ Accept optional configuration for:
 - List of document types to opt in to streaming when running in `mixed`
   output mode
 - List of document types to opt in to strict schema validation via
-  `STRICT_SCHEMA_DOCTYPES`, rejecting unknown fields instead of placing them
+  `STRICT_SCHEMA_DOCTYPES`, dropping unknown fields instead of placing them
   in `additional_properties`
 - The triggering frequency for writing to BigQuery, when output mode is
   `file_loads`

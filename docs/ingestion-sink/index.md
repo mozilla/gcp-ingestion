@@ -77,10 +77,8 @@ load jobs will be submitted by each running instance of ingestion-sink.
 
 In `mixed` mode, the `STREAMING_DOCTYPES` environment variable can list
 `namespace/docType` patterns (supporting `|` alternation and
-`namespace/.*` wildcards) that opt specific document types in to streaming
-delivery instead of load jobs. The `STRICT_SCHEMA_DOCTYPES` environment
-variable controls whether fields not present in the BigQuery table schema
-are dropped for matching document types.
+`namespace/.*` to match a whole namespace) that opt specific document types in to streaming
+delivery instead of load jobs.
 
 If none of the above configuration options are provided, then messages must be
 notifications from `BIG_QUERY_OUTPUT_MODE=file_loads` or
@@ -171,6 +169,11 @@ path to a gzipped tar archive that contains BigQuery table schemas as
 `SCHEMAS_LOCATION`. If messages bytes are compressed then
 `INPUT_COMPRESSION=gzip` must also be specified to ensure they are decompressed
 before they are decoded as JSON.
+
+By default, fields not present in the BigQuery table schema are collected into
+the `additional_properties` field. `STRICT_SCHEMA_DOCTYPES` may be set to a
+comma-separated list of exact `namespace/docType` values (not patterns) for
+which such fields are dropped instead.
 
 When `OUTPUT_FORMAT` is `beam` messages will have bytes encoded as with
 `OUTPUT_FORMAT=raw`, but attributes will be encoded as an `"attributeMap"` field
