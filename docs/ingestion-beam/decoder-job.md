@@ -25,6 +25,9 @@ added later, after the geo lookup steps.
 
 ### Parse Proxy
 
+Parse Proxy and the geo lookups run before any message can reach the error output, so
+that IP addresses are removed from error messages (see issue 1096).
+
 1. Remove the last two values from `x_forwarded_for` (a Google load balancer IP added by nginx,
    and a forwarding rule IP added by the Google load balancer)
 1. If the `x_ingestion_client_ip` attribute is present and is an IP address, the request came
