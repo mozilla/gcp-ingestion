@@ -48,6 +48,10 @@ streaming inserts and load jobs and requires `OUTPUT_BUCKET`; it uses
 `OUTPUT_TOPIC` for notifications if set, otherwise each instance submits its own
 load jobs.
 
+Load job blobs are deleted after loading (the delete mode is `always` or
+`onSuccess`), and the Cloud Storage bucket is expected to have a 7-day
+expiration policy.
+
 ### Coerce Types
 
 Reprocess the JSON payload in each message to match the schema of the
