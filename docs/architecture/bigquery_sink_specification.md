@@ -26,7 +26,7 @@ Require configuration for:
 Accept optional configuration for:
 
 - The fallback output PubSub topic for messages with no route
-- The output mode for BigQuery, default to `mixed`
+- The output mode for BigQuery, default to `streaming`
 - List of document types to opt in to streaming when running in `mixed`
   output mode
 - List of document types to opt in to strict schema validation via
