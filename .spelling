@@ -123,3 +123,10 @@ publishTime
 Fastly
 WAF
 geo
+CDN
+CORS
+hostnames
+IPv4
+IPv6
+OpenSSL
+VMs
