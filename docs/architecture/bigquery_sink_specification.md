@@ -21,6 +21,7 @@ environment variables; see the [ingestion-sink documentation](../ingestion-sink/
 Require configuration for:
 
 - The input PubSub topic, Cloud Storage location, or BigQuery table
+  (`ingestion-sink` supports PubSub input only)
 - The route map from PubSub message attributes to output BigQuery table
 - The error output PubSub topic, Cloud Storage location, or BigQuery table
 
