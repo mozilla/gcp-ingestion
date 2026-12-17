@@ -67,6 +67,10 @@ Support the following logical transformations:
 - Transform complex types to JSON strings when the destination field
   in BigQuery expects a string
 
+In `ingestion-sink`, coercion and `additional_properties` are implemented by
+`PubsubMessageToObjectNode` when `OUTPUT_FORMAT=payload`, which requires
+`SCHEMAS_LOCATION` (a gzipped tar of BigQuery schemas).
+
 ### Accumulate Unknown Values As `additional_properties`
 
 Accumulate values that are not present in the destination BigQuery table
