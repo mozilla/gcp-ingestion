@@ -56,7 +56,7 @@ but with a few differences in flags. You'll need to set the `mainClass`:
 The `--outputType` flag is still required as in the sink, but the `--output`
 configuration is ignored for the Republisher. Instead, there is a separate
 destination configuration flag for each of the three republishing types.
-For each type, there is an compile-time option that affects what publishers
+For each type, there is a compile-time option that affects what publishers
 are generated in the graph for the Dataflow job along with a runtime option
 that determines the specific location (usually a topic name) for each publisher.
 
