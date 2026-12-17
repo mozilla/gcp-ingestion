@@ -116,7 +116,7 @@ but with a few extra flags:
 - `-Dexec.mainClass=com.mozilla.telemetry.Decoder`
   - For Dataflow Flex Templates, change the `docker-compose` build argument to
     `--build-arg FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.mozilla.telemetry.Decoder`
-- `--geoCityDatabase=/path/to/GeoIP2-City.mmdb`
+- `--geoCityDatabase=/path/to/GeoIP2-City.mmdb` (required)
 - `--geoCityFilter=/path/to/cities15000.txt` (optional)
 - `--geoIspDatabase=/path/to/GeoIP2-ISP.mmdb` (required)
 
