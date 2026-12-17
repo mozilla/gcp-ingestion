@@ -94,6 +94,10 @@ Errors when writing to BigQuery via streaming inserts are returned as a
 Use `InsertRetryPolicy.retryTransientErrors` when writing to BigQuery so that
 retries are handled automatically and all errors returned are non-transient.
 
+In `ingestion-sink`, streaming inserts use `insertAll` with
+`setIgnoreUnknownValues(true)` and `setSkipInvalidRows(true)`, and per-row
+errors are thrown as `BigQueryErrors`.
+
 #### Error Message Schema
 
 Always include the error attributes specified in the [Decoded Error Message
