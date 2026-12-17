@@ -56,7 +56,7 @@ but with a few differences in flags. You'll need to set the `mainClass`:
 The `--outputType` flag is still required as in the sink, but the `--output`
 configuration is ignored for the Republisher. Instead, there is a separate
 destination configuration flag for each of the three republishing types.
-For each type, there is an compile-time option that affects what publishers
+For each type, there is a compile-time option that affects what publishers
 are generated in the graph for the Dataflow job along with a runtime option
 that determines the specific location (usually a topic name) for each publisher.
 
@@ -73,6 +73,15 @@ To enable per-channel sampled republishing:
 
 - `--perChannelSampleRatios='{"nightly":1.0,"beta":0.1,"release":0.01}'` (compile-time)
 - `--perChannelDestination=/some/pubsub/topic/path/per-channel-${channel}` (compile-time)
+
+To enable per-namespace republishing:
+
+- `--perNamespaceDestinations='{"telemetry":"/some/pubsub/topic/path/telemetry"}'` (compile-time)
+
+To enable random-sample republishing:
+
+- `--randomSampleRatio=0.01` (compile-time)
+- `--randomSampleDestination=/some/pubsub/topic/path/random-sample` (compile-time)
 
 Example:
 
