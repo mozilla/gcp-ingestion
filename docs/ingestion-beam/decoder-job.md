@@ -19,7 +19,9 @@ for the ingestion sources and wire formats in more detail.
 
 ## Transforms
 
-These transforms are currently executed against each message in order.
+These transforms are currently executed against each message in roughly the order
+below, except that Parse URI is applied first without failures, and its failures are
+added later, after the geo lookup steps.
 
 ### Parse Proxy
 
