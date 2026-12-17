@@ -72,6 +72,8 @@ This step does not remove `x_forwarded_for`; that happens in GeoIP Lookup.
 
 ### GeoIP Lookup
 
+1. Skip the message if the `geo_country` attribute is already set (e.g. when reprocessing
+   from error output)
 1. Extract `ip` from the `x_forwarded_for` attribute
    - use the third-to-last value (since the second-to-last value is a forwarding rule IP added by
      Google load balancer, and the last value is a Google load balancer IP added by nginx)
@@ -83,6 +85,7 @@ This step does not remove `x_forwarded_for`; that happens in GeoIP Lookup.
       or `city.geo_name_id` is in the configured `cities15000.txt`
    1. Extract `subdivisions[0].iso_code` as `geo_subdivision1`
    1. Extract `subdivisions[1].iso_code` as `geo_subdivision2`
+   1. Also set `geo_dma_code` and `geo_db_version`
 1. Remove the `x_forwarded_for` and `remote_addr` attributes
 1. Remove any `null` values added to attributes
 
