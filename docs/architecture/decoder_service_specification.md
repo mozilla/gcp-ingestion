@@ -50,7 +50,8 @@ fail at startup:
      metadata then drops further trailing entries, and `x_ingestion_client_ip`
      is removed
 1. Parse the `uri` attribute to determine document type, etc.
-1. Decode the body from base64, optionally decompress, and parse as JSON
+1. Decode the body from base64, optionally decompress, reject payloads larger
+   than 8 MB, and parse as JSON
 1. Scrub the message, checking the content against a list of known signatures
    that should cause the message to be dropped as toxic, sent to error output,
    or to have specific fields redacted
