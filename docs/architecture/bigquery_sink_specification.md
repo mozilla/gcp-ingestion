@@ -23,6 +23,10 @@ Require configuration for:
 - The input PubSub topic, Cloud Storage location, or BigQuery table
   (`ingestion-sink` supports PubSub input only)
 - The route map from PubSub message attributes to output BigQuery table
+  (in `ingestion-sink`, `OUTPUT_TABLE` with `${attribute}` placeholders such
+  as `${document_namespace}.${document_type}`; attribute values have `-`
+  converted to `_` and are snake-cased, and placeholders need defaults like
+  `${attr:-default}` or startup fails)
 - The error output PubSub topic, Cloud Storage location, or BigQuery table
 
 Accept optional configuration for:
