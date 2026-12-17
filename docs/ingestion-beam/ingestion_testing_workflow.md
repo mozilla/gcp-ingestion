@@ -45,6 +45,8 @@ about the sandbox environment that is provided by data operations.
   - All tables are created in a single dataset (`test_ingestion` by default, set via `DATASET`); each document type and version gets its own table named `<namespace>__<doctype>_v<version>`.
 - Verify that tables have been updated by viewing the BigQuery console.
 - Download a copy of sampled documents using `bin/download-document-sample`
+  - This queries `moz-fx-data-shared-prod.monitoring.document_sample_nonprod`, so you need read access to that table.
+  - The sample is written to `document_sample.ndjson` by default.
   - Upload this to your project's data bucket e.g. `gs://$PROJECT/data/`
 
 ## Building the project
