@@ -170,7 +170,7 @@ docker-compose run --rm test bin/pytest tests/load
 ./bin/pytest tests/load
 ```
 
-Load test options (from `./bin/test -h`)
+Load test options (from `./bin/pytest tests/load -h`)
 
 ```plain
   --min-success-rate=MIN_SUCCESS_RATE
