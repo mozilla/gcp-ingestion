@@ -1637,14 +1637,17 @@
 <ul>
 <li>Google Cloud PubSub</li>
 <li>Google Cloud Storage</li>
+<li>Google Cloud BigQuery (table or query, via <code>--bqReadMethod=export</code> or <code>storageapi</code>)</li>
 </ul>
 <p>Supported outputs:</p>
 <ul>
 <li>Google Cloud PubSub</li>
 <li>Google Cloud Storage</li>
 <li>Google Cloud BigQuery</li>
+<li>Apache Avro files</li>
 <li>stdout</li>
 <li>stderr</li>
+<li>ignore (discard the message)</li>
 </ul>
 <p>Supported error outputs, must include attributes and must not validate messages:</p>
 <ul>
@@ -1701,6 +1704,8 @@ there is a default table whose schema is compatible with all potential
 payloads.
 Instead, records missing an attribute required by a placeholder
 will be redirected to error output if no default is provided.</p>
+<p>The <code>--bqWriteMethod</code> option controls how records are loaded into BigQuery
+and supports <code>streaming</code>, <code>file_loads</code> (the default), or <code>mixed</code>.</p>
 <h3 id="protocol">Protocol</h3>
 <p>When <code>--outputType=file</code>, <code>--output</code> may be prefixed by a protocol specifier
 to determine the

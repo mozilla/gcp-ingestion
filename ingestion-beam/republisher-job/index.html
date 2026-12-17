@@ -1527,7 +1527,7 @@ but with a few differences in flags. You'll need to set the <code>mainClass</cod
 <p>The <code>--outputType</code> flag is still required as in the sink, but the <code>--output</code>
 configuration is ignored for the Republisher. Instead, there is a separate
 destination configuration flag for each of the three republishing types.
-For each type, there is an compile-time option that affects what publishers
+For each type, there is a compile-time option that affects what publishers
 are generated in the graph for the Dataflow job along with a runtime option
 that determines the specific location (usually a topic name) for each publisher.</p>
 <p>To enable debug republishing:</p>
@@ -1543,6 +1543,15 @@ that determines the specific location (usually a topic name) for each publisher.
 <ul>
 <li><code>--perChannelSampleRatios='{"nightly":1.0,"beta":0.1,"release":0.01}'</code> (compile-time)</li>
 <li><code>--perChannelDestination=/some/pubsub/topic/path/per-channel-${channel}</code> (compile-time)</li>
+</ul>
+<p>To enable per-namespace republishing:</p>
+<ul>
+<li><code>--perNamespaceDestinations='{"telemetry":"/some/pubsub/topic/path/telemetry"}'</code> (compile-time)</li>
+</ul>
+<p>To enable random-sample republishing:</p>
+<ul>
+<li><code>--randomSampleRatio=0.01</code> (compile-time)</li>
+<li><code>--randomSampleDestination=/some/pubsub/topic/path/random-sample</code> (compile-time)</li>
 </ul>
 <p>Example:</p>
 <pre><code class="language-bash"># create a test input file

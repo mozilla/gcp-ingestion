@@ -1574,8 +1574,11 @@ production implementation.</p>
 <ul>
 <li>The fallback output PubSub topic for messages with no route</li>
 <li>The output mode for BigQuery, default to <code>mixed</code></li>
-<li>List of document types to opt-in for streaming when running in <code>mixed</code>
+<li>List of document types to opt in to streaming when running in <code>mixed</code>
   output mode</li>
+<li>List of document types to opt in to strict schema validation via
+  <code>STRICT_SCHEMA_DOCTYPES</code>, dropping unknown fields instead of placing them
+  in <code>additional_properties</code></li>
 <li>The triggering frequency for writing to BigQuery, when output mode is
   <code>file_loads</code></li>
 </ul>

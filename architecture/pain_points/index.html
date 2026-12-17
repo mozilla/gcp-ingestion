@@ -1275,7 +1275,9 @@
 
 <h1 id="pain-points">Pain points</h1>
 <p>A running list of things that are suboptimal in GCP.</p>
+<p><em>This page is a historical engineering log, largely written in 2019 and last revised in 2021 (see <a href="https://github.com/mozilla/gcp-ingestion/pull/1789">PR #1789</a>); it does not reflect later architecture changes. See <a href="../overview/">Architecture Overview</a> for the current architecture.</em></p>
 <h1 id="app-engine">App Engine</h1>
+<p><em>Note: no current pipeline component runs on App Engine; the production Ingestion Edge runs on Kubernetes (see <a href="../overview/">Architecture Overview</a>).</em></p>
 <p>For network-bound applications it can be prohibitively expensive. A PubSub push
 subscription application that decodes protobuf and forwards messages to the
 ingestion-edge used <code>~300</code> instances at <code>$0.06</code> per instance hour to handle

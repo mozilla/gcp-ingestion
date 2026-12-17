@@ -1873,6 +1873,7 @@ even though this endpoint is for GET requests.</p>
 <li><em>411</em> - missing content-length header</li>
 <li><em>413</em> - request body too large (note that if we have badly-behaved clients that retry on <code>4XX</code>, we should send back 202 on body/path too long).</li>
 <li><em>414</em> - request path too long (see above)</li>
+<li><em>431</em> - request header too large, for example a header value exceeds PubSub's attribute value limit of 1024 bytes</li>
 <li><em>500</em> - internal error</li>
 <li><em>507</em> - insufficient storage, request failed because disk is full</li>
 </ul>

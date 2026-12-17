@@ -1599,6 +1599,8 @@
 Pub/Sub and emitting records to batch-oriented outputs like GCS or BigQuery.
 Defined in the <code>ingestion-sink</code> package
 (<a href="https://github.com/mozilla/gcp-ingestion/tree/main/ingestion-sink/">source</a>).</p>
+<p>Merges to <code>main</code> automatically deploy <code>ingestion-sink</code> to production via
+Argo CD; unlike <code>ingestion-edge</code>, no manual deploy step is required.</p>
 <h2 id="supported-input-and-outputs">Supported Input and Outputs</h2>
 <p>Supported inputs:</p>
 <ul>
@@ -1628,7 +1630,12 @@ delimited JSON in the order they are received. Supported test outputs:</p>
 <li>A single file, by setting <code>OUTPUT_PIPE</code> to <code>/path/to/output_file</code></li>
 </ul>
 <h2 id="configuration">Configuration</h2>
-<p>All configuration is controlled by environment variables.</p>
+<p>All configuration is controlled by environment variables. Additional
+environment variables are available for tuning behavior not covered below,
+including <code>OUTPUT_PARALLELISM</code>, <code>OUTPUT_MAX_ATTEMPTS</code>, <code>OUTPUT_COMPRESSION</code>,
+and <code>BIG_QUERY_DEFAULT_PROJECT</code>; see
+<a href="https://github.com/mozilla/gcp-ingestion/blob/main/ingestion-sink/src/main/java/com/mozilla/telemetry/ingestion/sink/config/SinkConfig.java"><code>SinkConfig.java</code></a>
+for the full list.</p>
 <h2 id="output-specification">Output Specification</h2>
 <p>Depending on the environment variables provided, the application will
 automatically determine where to deliver messages.</p>
@@ -1650,6 +1657,10 @@ messages will be delivered to BigQuery via both the streaming API and load
 jobs, and <code>OUTPUT_BUCKET</code> is required. If <code>OUTPUT_TOPIC</code> is specified then it
 will be used the same as with <code>BIG_QUERY_OUTPUT_MODE=file_loads</code>, otherwise
 load jobs will be submitted by each running instance of ingestion-sink.</p>
+<p>In <code>mixed</code> mode, the <code>STREAMING_DOCTYPES</code> environment variable can list
+<code>namespace/docType</code> patterns (supporting <code>|</code> alternation and
+<code>namespace/.*</code> to match a whole namespace) that opt specific document types in to streaming
+delivery instead of load jobs.</p>
 <p>If none of the above configuration options are provided, then messages must be
 notifications from <code>BIG_QUERY_OUTPUT_MODE=file_loads</code> or
 <code>BIG_QUERY_OUTPUT_MODE=mixed</code>, and the blobs they indicate will be submitted to
@@ -1722,6 +1733,10 @@ path to a gzipped tar archive that contains BigQuery table schemas as
 <code>SCHEMAS_LOCATION</code>. If messages bytes are compressed then
 <code>INPUT_COMPRESSION=gzip</code> must also be specified to ensure they are decompressed
 before they are decoded as JSON.</p>
+<p>By default, fields not present in the BigQuery table schema are collected into
+the <code>additional_properties</code> field. <code>STRICT_SCHEMA_DOCTYPES</code> may be set to a
+comma-separated list of exact <code>namespace/docType</code> values (not patterns) for
+which such fields are dropped instead.</p>
 <p>When <code>OUTPUT_FORMAT</code> is <code>beam</code> messages will have bytes encoded as with
 <code>OUTPUT_FORMAT=raw</code>, but attributes will be encoded as an <code>"attributeMap"</code> field
 that contains a JSON object. This is the same format as produced by ingestion-beam

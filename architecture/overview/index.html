@@ -1760,8 +1760,13 @@
   to <code>BigQuery</code> with the payload encoded as JSON</li>
 <li>The Kubernetes <code>Live Sink</code> job copies messages from the PubSub <code>Decoded Topic</code>
   to <code>BigQuery</code> with the payload structure parsed out to individual fields</li>
+<li>The <code>Raw Sink</code>, <code>Decoded Sink</code>, and <code>Live Sink</code> jobs are implemented as a
+  single Kubernetes application, <code>ingestion-sink</code>, with behavior selected via
+  <code>OUTPUT_FORMAT</code> and <code>OUTPUT_TABLE</code> configuration</li>
 </ul>
 <h2 id="architecture-components">Architecture Components</h2>
+<p>The <code>ingestion-beam</code> and <code>ingestion-sink</code> jobs share common code via the
+<code>ingestion-core</code> Java module, which is not independently deployed.</p>
 <h3 id="ingestion-edge">Ingestion Edge</h3>
 <ul>
 <li>Must send messages from producers to PubSub topics</li>
