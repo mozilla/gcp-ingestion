@@ -19,7 +19,8 @@ and topics in
 
 Each decoder instance accepts one input wire format, selected at deploy time via the
 `--logIngestionEnabled` and `--directPubsubEnabled` flags (defaulting to Edge if neither
-is set):
+is set). The two flags are mutually exclusive; setting both causes the job to
+fail at startup:
 
 - Edge (HTTP) - default, messages from `ingestion-edge`. See
   [Edge Service PubSub Message Schema](edge_service_specification.md#pubsub-message-schema).
