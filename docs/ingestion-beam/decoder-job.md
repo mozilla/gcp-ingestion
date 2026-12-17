@@ -99,6 +99,13 @@ configured error output.
 Attempt to decompress payload with gzip, on failure pass the message through
 unmodified.
 
+### Extract IP From LogEntry
+
+Only with `--logIngestionEnabled=true`. Move `jsonPayload.Fields.ip_address` into the
+`x_forwarded_for` attribute and remove it from the payload. Messages that already have
+`submission_timestamp` or `x_forwarded_for` are skipped. The GeoIsp and GeoIP lookups are
+then run again on the result.
+
 ### Parse Payload
 
 1. Parse the message body as a `UTF-8` encoded JSON payload
