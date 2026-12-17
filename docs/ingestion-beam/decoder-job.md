@@ -106,6 +106,14 @@ Only with `--logIngestionEnabled=true`. Move `jsonPayload.Fields.ip_address` int
 `submission_timestamp` or `x_forwarded_for` are skipped. The GeoIsp and GeoIP lookups are
 then run again on the result.
 
+### Stamp Submission Timestamp
+
+Only with `--directPubsubEnabled=true`.
+
+1. Require the `document_namespace`, `document_type`, `document_version` and `document_id`
+   attributes; messages missing any of them are routed to the error output
+1. If `submission_timestamp` is absent, set it from the Pub/Sub publish time
+
 ### Parse Payload
 
 1. Parse the message body as a `UTF-8` encoded JSON payload
