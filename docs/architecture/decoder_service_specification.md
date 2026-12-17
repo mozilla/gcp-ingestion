@@ -42,6 +42,12 @@ is set):
    topology](#deployment-topology))
 1. Perform GeoIP lookup and drop `x_forwarded_for` and `remote_addr` and
    optionally `geo_city` based on population
+   - If `x_ingestion_client_ip` is a valid IP (request came through the Fastly
+     WAF), every `x_forwarded_for` entry after the last occurrence of that IP
+     is removed; if the IP is not in `x_forwarded_for`, the last entry is
+     removed and the client IP appended. `geoip_skip_entries` from the pipeline
+     metadata then drops further trailing entries, and `x_ingestion_client_ip`
+     is removed
 1. Parse the `uri` attribute to determine document type, etc.
 1. Decode the body from base64, optionally decompress, and parse as JSON
 1. Scrub the message, checking the content against a list of known signatures
