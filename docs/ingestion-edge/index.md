@@ -57,9 +57,9 @@ environment variables:
   on the filesystem where `QUEUE_PATH` is mounted below which `/__heartbeat__`
   will fail, defaults to `0` which disables the check
 - Metadata headers: the list of headers to preserve as PubSub message
-  attributes is no longer an environment variable, it is loaded from
-  `metadata_headers.json` and changing it requires rebuilding the image,
-  the list is `["Content-Length", "Date", "DNT", "User-Agent", "X-Forwarded-For", "X-Pingsender-Version", "X-Pipeline-Proxy", "X-Debug-ID", "X-Foxsec-IP-Reputation", "X-Ingestion-Client-IP", "X-LB-Tags", "X-Source-Tags", "X-Telemetry-Agent"]`;
+  attributes is no longer an environment variable. It is loaded from
+  `metadata_headers.json`, so changing it requires rebuilding the image.
+  The list is `["Content-Length", "Date", "DNT", "User-Agent", "X-Forwarded-For", "X-Pingsender-Version", "X-Pipeline-Proxy", "X-Debug-ID", "X-Foxsec-IP-Reputation", "X-Ingestion-Client-IP", "X-LB-Tags", "X-Source-Tags", "X-Telemetry-Agent"]`;
   the message attribute name will be the header name in lowercase and with `-`
   converted to `_`
 - `PUBLISH_TIMEOUT_SECONDS`: a float indicating the maximum number of seconds
