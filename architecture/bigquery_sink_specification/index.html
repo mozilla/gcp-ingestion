@@ -1612,8 +1612,9 @@ destination table found in BigQuery as codified by the
   in BigQuery expects a string</li>
 </ul>
 <p>In <code>ingestion-sink</code>, coercion and <code>additional_properties</code> are implemented by
-<code>PubsubMessageToObjectNode</code> when <code>OUTPUT_FORMAT=payload</code>, which requires
-<code>SCHEMAS_LOCATION</code> (a gzipped tar of BigQuery schemas).</p>
+<code>PubsubMessageToObjectNode</code> when <code>OUTPUT_FORMAT=payload</code>. Schemas are read from
+<code>SCHEMAS_LOCATION</code> (a gzipped tar of BigQuery schemas) if it is set, and
+otherwise from the destination table through the BigQuery API.</p>
 <h3 id="accumulate-unknown-values-as-additional_properties">Accumulate Unknown Values As <code>additional_properties</code></h3>
 <p>Accumulate values that are not present in the destination BigQuery table
 schema and inject as a JSON string into the payload as <code>additional_properties</code>.

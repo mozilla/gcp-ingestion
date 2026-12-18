@@ -1687,15 +1687,17 @@ that IP addresses are removed from error messages (see issue 1096).</p>
 <li>Extract <code>ip</code> from the <code>x_forwarded_for</code> attribute</li>
 <li>use the third-to-last value (since the second-to-last value is a forwarding rule IP added by
      Google load balancer, and the last value is a Google load balancer IP added by nginx)</li>
+<li>Set <code>geo_db_version</code> to the build date of the configured <code>GeoIP2City.mmdb</code>; this is
+   set whenever <code>x_forwarded_for</code> is present, even if the steps below fail</li>
 <li>Execute the following steps until one fails and ignore the exception</li>
 <li>Parse <code>ip</code> using <code>InetAddress.getByName</code></li>
 <li>Lookup <code>ip</code> in the configured <code>GeoIP2City.mmdb</code></li>
 <li>Extract <code>country.iso_code</code> as <code>geo_country</code></li>
 <li>Extract <code>city.name</code> as <code>geo_city</code> if <code>cities15000.txt</code> is not configured
-      or <code>city.geo_name_id</code> is in the configured <code>cities15000.txt</code></li>
+      or <code>city.geo_name_id</code> is in the configured <code>cities15000.txt</code>, and under the
+      same condition extract <code>location.metro_code</code> as <code>geo_dma_code</code></li>
 <li>Extract <code>subdivisions[0].iso_code</code> as <code>geo_subdivision1</code></li>
 <li>Extract <code>subdivisions[1].iso_code</code> as <code>geo_subdivision2</code></li>
-<li>Also set <code>geo_dma_code</code> and <code>geo_db_version</code></li>
 <li>Remove the <code>x_forwarded_for</code> and <code>remote_addr</code> attributes</li>
 <li>Remove any <code>null</code> values added to attributes</li>
 </ol>
