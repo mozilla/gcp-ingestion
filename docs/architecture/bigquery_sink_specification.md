@@ -69,8 +69,9 @@ Support the following logical transformations:
   in BigQuery expects a string
 
 In `ingestion-sink`, coercion and `additional_properties` are implemented by
-`PubsubMessageToObjectNode` when `OUTPUT_FORMAT=payload`, which requires
-`SCHEMAS_LOCATION` (a gzipped tar of BigQuery schemas).
+`PubsubMessageToObjectNode` when `OUTPUT_FORMAT=payload`. Schemas are read from
+`SCHEMAS_LOCATION` (a gzipped tar of BigQuery schemas) if it is set, and
+otherwise from the destination table through the BigQuery API.
 
 ### Accumulate Unknown Values As `additional_properties`
 

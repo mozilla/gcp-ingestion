@@ -42,6 +42,9 @@ fail at startup:
 
 1. Consume messages from the job's input Pub/Sub topic (see [Deployment
    topology](#deployment-topology))
+1. Deduplicate message by `uri` (which generally contains `docId`); see
+   [Deduplication](#deduplication)
+   - Disabled for stub-installer, which does not include a UUID in the URI
 1. Perform GeoIP lookup and drop `x_forwarded_for` and `remote_addr` and
    optionally `geo_city` based on population
    - If `x_ingestion_client_ip` is a valid IP (request came through the Fastly
@@ -168,9 +171,19 @@ method, to ensure ack'd messages are fully delivered.
 
 ### Deduplication
 
-The Decoder does not deduplicate messages (Redis-based deduplication was
-removed in 2021). Deduplication happens downstream in BigQuery: `copy_deduplicate`
-copies each day from the `*_live` tables to the `*_stable` tables and keeps one
-row per `document_id`.
+The Decoder uses Dataflow's built-in Pub/Sub deduplication when reading its
+input. The attribute is set at deploy time with `--pubsubIdAttribute`
+(`uri` for Edge input). This is not the Redis-based deduplication, which was
+removed in 2021.
+
+Each `uri` will be allowed through "at least once". A message is dropped as a
+duplicate if a message with the same `uri` was already received within the
+deduplication window. We assume that each `uri` contains a UUID that uniquely
+identifies the document.
 "Exactly once" semantics can be applied to derived data sets using SQL in
 BigQuery, and GroupByKey in Beam and Spark.
+
+Note that deduplication is only provided with a "best effort" quality of service
+using a 10 minute window. Further deduplication happens downstream in BigQuery:
+`copy_deduplicate` copies each day from the `*_live` tables to the `*_stable`
+tables and keeps one row per `document_id`.
