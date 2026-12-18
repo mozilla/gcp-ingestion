@@ -1409,10 +1409,10 @@ about the sandbox environment that is provided by data operations.</p>
 <ul>
 <li>Download the latest schemas from <code>mozilla-pipeline-schemas</code> using <code>bin/download-schemas</code>.</li>
 <li>This script may also inject testing resources into the resulting archive.</li>
-<li>A <code>schemas.tar.gz</code> will appear at the project root.</li>
+<li>A <code>schemas.tar.gz</code> will appear in the <code>ingestion-beam/</code> directory.</li>
 <li>Copy generated BigQuery schemas using <code>bin/copy-bq-schemas</code>.</li>
 <li>Schemas will be written to <code>bq-schemas/</code> with a <code>.bq</code> extension</li>
-<li>Schemas can be generated directly from JSON Schema using <code>bin/generate-bq-schemas</code>
+<li>Schemas can be generated directly from JSON Schema (requires <code>jsonschema-transpiler</code> and <code>jq</code>) using <code>bin/generate-bq-schemas</code>
   <code>bq-schemas/
   ├── activity-stream.impression-stats.1.bq
   ├── coverage.coverage.1.bq
@@ -1421,9 +1421,12 @@ about the sandbox environment that is provided by data operations.</p>
   ....</code></li>
 <li>Update the BigQuery table in the current project using <code>bin/update-bq-table</code>.</li>
 <li>This may take several minutes. Read the script for usage information.</li>
-<li>Each namespace will be given its own dataset and each document type its own table.</li>
+<li><strong>Warning:</strong> the script currently runs <code>bq rm -rf</code> on the dataset on every invocation, even with the default <code>OVERWRITE=0</code>, so use a dataset that holds nothing you need.</li>
+<li>All tables are created in a single dataset (<code>test_ingestion</code> by default, set via <code>DATASET</code>); each document type and version gets its own table named <code>&lt;namespace&gt;__&lt;doctype&gt;_v&lt;version&gt;</code>.</li>
 <li>Verify that tables have been updated by viewing the BigQuery console.</li>
 <li>Download a copy of sampled documents using <code>bin/download-document-sample</code></li>
+<li>This queries <code>moz-fx-data-shared-prod.monitoring.document_sample_nonprod</code>, so you need read access to that table.</li>
+<li>The sample is written to <code>document_sample.ndjson</code> by default.</li>
 <li>Upload this to your project's data bucket e.g. <code>gs://$PROJECT/data/</code></li>
 </ul>
 <h2 id="building-the-project">Building the project</h2>

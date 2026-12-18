@@ -1156,6 +1156,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#extract-ip-from-logentry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extract IP From LogEntry
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stamp-submission-timestamp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stamp Submission Timestamp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#parse-payload" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1504,6 +1526,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#extract-ip-from-logentry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extract IP From LogEntry
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stamp-submission-timestamp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stamp Submission Timestamp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#parse-payload" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1588,8 +1632,12 @@ exclusive flags; <code>Edge</code> is the default when neither is set:</p>
 <p>See the <a href="../../architecture/decoder_service_specification/">decoder service specification</a>
 for the ingestion sources and wire formats in more detail.</p>
 <h2 id="transforms">Transforms</h2>
-<p>These transforms are currently executed against each message in order.</p>
+<p>These transforms are currently executed against each message in roughly the order
+below, except that Parse URI is applied first without failures, and its failures are
+added later, after the geo lookup steps.</p>
 <h3 id="parse-proxy">Parse Proxy</h3>
+<p>Parse Proxy and the geo lookups run before any message can reach the error output, so
+that IP addresses are removed from error messages (see issue 1096).</p>
 <ol>
 <li>Remove the last two values from <code>x_forwarded_for</code> (a Google load balancer IP added by nginx,
    and a forwarding rule IP added by the Google load balancer)</li>
@@ -1611,6 +1659,11 @@ for the ingestion sources and wire formats in more detail.</p>
      hops isn't fixed. A client whose nearest POP is the shield POP connects to it directly,
      so only one Fastly IP is added and <code>geoip_skip_entries: 2</code> drops the real client IP.
      Keep this in mind when adding new apps that proxy telemetry</li>
+<li>Count OHTTP monitoring metrics based on the <code>uploader_capabilities</code> in the pipeline
+   metadata for the document type:</li>
+<li><code>ohttp_declared</code>: the ping declares the <code>ohttp</code> uploader capability</li>
+<li><code>ohttp_declared_direct_submission</code>: the ping declares the <code>ohttp</code> capability but
+     still carries <code>user_agent</code></li>
 <li>Remove the <code>x_ingestion_client_ip</code> and <code>remote_addr</code> attributes</li>
 </ol>
 <h3 id="geoisp-lookup">GeoIsp Lookup</h3>
@@ -1629,6 +1682,8 @@ for the ingestion sources and wire formats in more detail.</p>
 <p>This step does not remove <code>x_forwarded_for</code>; that happens in GeoIP Lookup.</p>
 <h3 id="geoip-lookup">GeoIP Lookup</h3>
 <ol>
+<li>Skip the message if the <code>geo_country</code> attribute is already set (e.g. when reprocessing
+   from error output)</li>
 <li>Extract <code>ip</code> from the <code>x_forwarded_for</code> attribute</li>
 <li>use the third-to-last value (since the second-to-last value is a forwarding rule IP added by
      Google load balancer, and the last value is a Google load balancer IP added by nginx)</li>
@@ -1640,6 +1695,7 @@ for the ingestion sources and wire formats in more detail.</p>
       or <code>city.geo_name_id</code> is in the configured <code>cities15000.txt</code></li>
 <li>Extract <code>subdivisions[0].iso_code</code> as <code>geo_subdivision1</code></li>
 <li>Extract <code>subdivisions[1].iso_code</code> as <code>geo_subdivision2</code></li>
+<li>Also set <code>geo_dma_code</code> and <code>geo_db_version</code></li>
 <li>Remove the <code>x_forwarded_for</code> and <code>remote_addr</code> attributes</li>
 <li>Remove any <code>null</code> values added to attributes</li>
 </ol>
@@ -1649,6 +1705,18 @@ configured error output.</p>
 <h3 id="decompress">Decompress</h3>
 <p>Attempt to decompress payload with gzip, on failure pass the message through
 unmodified.</p>
+<h3 id="extract-ip-from-logentry">Extract IP From LogEntry</h3>
+<p>Only with <code>--logIngestionEnabled=true</code>. Move <code>jsonPayload.Fields.ip_address</code> into the
+<code>x_forwarded_for</code> attribute and remove it from the payload. Messages that already have
+<code>submission_timestamp</code> or <code>x_forwarded_for</code> are skipped. The GeoIsp and GeoIP lookups are
+then run again on the result.</p>
+<h3 id="stamp-submission-timestamp">Stamp Submission Timestamp</h3>
+<p>Only with <code>--directPubsubEnabled=true</code>.</p>
+<ol>
+<li>Require the <code>document_namespace</code>, <code>document_type</code>, <code>document_version</code> and <code>document_id</code>
+   attributes; messages missing any of them are routed to the error output</li>
+<li>If <code>submission_timestamp</code> is absent, set it from the Pub/Sub publish time</li>
+</ol>
 <h3 id="parse-payload">Parse Payload</h3>
 <ol>
 <li>Parse the message body as a <code>UTF-8</code> encoded JSON payload</li>
@@ -1674,7 +1742,7 @@ but with a few extra flags:</p>
 <li><code>-Dexec.mainClass=com.mozilla.telemetry.Decoder</code></li>
 <li>For Dataflow Flex Templates, change the <code>docker-compose</code> build argument to
     <code>--build-arg FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.mozilla.telemetry.Decoder</code></li>
-<li><code>--geoCityDatabase=/path/to/GeoIP2-City.mmdb</code></li>
+<li><code>--geoCityDatabase=/path/to/GeoIP2-City.mmdb</code> (required)</li>
 <li><code>--geoCityFilter=/path/to/cities15000.txt</code> (optional)</li>
 <li><code>--geoIspDatabase=/path/to/GeoIP2-ISP.mmdb</code> (required)</li>
 </ul>

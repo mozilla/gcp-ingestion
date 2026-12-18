@@ -1562,18 +1562,25 @@ and insert them into BigQuery. Send errors to another configurable location.</p>
 <p>This was originally executed as an Apache Beam job. For loading messages from
 PubSub into BigQuery, that job is deprecated and has been replaced by
 <code>ingestion-sink</code>, a custom Java application running on GKE, which is now the
-production implementation.</p>
+production implementation. <code>ingestion-sink</code> is configured entirely via
+environment variables; see the <a href="../../ingestion-sink/">ingestion-sink documentation</a>.</p>
 <h3 id="configuration">Configuration</h3>
 <p>Require configuration for:</p>
 <ul>
-<li>The input PubSub topic, Cloud Storage location, or BigQuery table</li>
-<li>The route map from PubSub message attributes to output BigQuery table</li>
+<li>The input PubSub topic, Cloud Storage location, or BigQuery table
+  (<code>ingestion-sink</code> supports PubSub input only)</li>
+<li>The route map from PubSub message attributes to output BigQuery table
+  (in <code>ingestion-sink</code>, <code>OUTPUT_TABLE</code> with <code>${attribute}</code> placeholders such
+  as <code>${document_namespace}.${document_type}</code>; attribute values have <code>-</code>
+  converted to <code>_</code>, <code>document_namespace</code> and <code>document_type</code> are snake-cased,
+  and a message missing a referenced attribute fails with
+  <code>IllegalArgumentException</code>)</li>
 <li>The error output PubSub topic, Cloud Storage location, or BigQuery table</li>
 </ul>
 <p>Accept optional configuration for:</p>
 <ul>
 <li>The fallback output PubSub topic for messages with no route</li>
-<li>The output mode for BigQuery, default to <code>mixed</code></li>
+<li>The output mode for BigQuery, default to <code>streaming</code></li>
 <li>List of document types to opt in to streaming when running in <code>mixed</code>
   output mode</li>
 <li>List of document types to opt in to strict schema validation via
@@ -1582,6 +1589,15 @@ production implementation.</p>
 <li>The triggering frequency for writing to BigQuery, when output mode is
   <code>file_loads</code></li>
 </ul>
+<p>In <code>ingestion-sink</code>, <code>file_loads</code> mode writes <code>.ndjson</code> files to Cloud Storage
+and publishes a notification per blob to PubSub. Separate sink instances
+consume the notifications and run BigQuery load jobs. <code>mixed</code> mode uses both
+streaming inserts and load jobs and requires <code>OUTPUT_BUCKET</code>; it uses
+<code>OUTPUT_TOPIC</code> for notifications if set, otherwise each instance submits its own
+load jobs.</p>
+<p>Load job blobs are deleted after loading (the delete mode is <code>always</code> or
+<code>onSuccess</code>), and the Cloud Storage bucket is expected to have a 7-day
+expiration policy.</p>
 <h3 id="coerce-types">Coerce Types</h3>
 <p>Reprocess the JSON payload in each message to match the schema of the
 destination table found in BigQuery as codified by the
@@ -1595,6 +1611,9 @@ destination table found in BigQuery as codified by the
 <li>Transform complex types to JSON strings when the destination field
   in BigQuery expects a string</li>
 </ul>
+<p>In <code>ingestion-sink</code>, coercion and <code>additional_properties</code> are implemented by
+<code>PubsubMessageToObjectNode</code> when <code>OUTPUT_FORMAT=payload</code>, which requires
+<code>SCHEMAS_LOCATION</code> (a gzipped tar of BigQuery schemas).</p>
 <h3 id="accumulate-unknown-values-as-additional_properties">Accumulate Unknown Values As <code>additional_properties</code></h3>
 <p>Accumulate values that are not present in the destination BigQuery table
 schema and inject as a JSON string into the payload as <code>additional_properties</code>.
@@ -1611,6 +1630,9 @@ BigQuery and route them to error output by raising a <code>PayloadTooLarge</code
 <code>PCollection</code> via the <code>getFailedInserts</code> method.
 Use <code>InsertRetryPolicy.retryTransientErrors</code> when writing to BigQuery so that
 retries are handled automatically and all errors returned are non-transient.</p>
+<p>In <code>ingestion-sink</code>, streaming inserts use <code>insertAll</code> with
+<code>setIgnoreUnknownValues(true)</code> and <code>setSkipInvalidRows(true)</code>, and per-row
+errors are thrown as <code>BigQueryErrors</code>.</p>
 <h4 id="error-message-schema">Error Message Schema</h4>
 <p>Always include the error attributes specified in the <a href="../decoder_service_specification/#error-message-schema">Decoded Error Message
 Schema</a>.</p>

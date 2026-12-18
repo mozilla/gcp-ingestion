@@ -1612,7 +1612,8 @@ and topics in
 <h2 id="ingestion-sources">Ingestion sources</h2>
 <p>Each decoder instance accepts one input wire format, selected at deploy time via the
 <code>--logIngestionEnabled</code> and <code>--directPubsubEnabled</code> flags (defaulting to Edge if neither
-is set):</p>
+is set). The two flags are mutually exclusive; setting both causes the job to
+fail at startup:</p>
 <ul>
 <li>Edge (HTTP) - default, messages from <code>ingestion-edge</code>. See
   <a href="../edge_service_specification/#pubsub-message-schema">Edge Service PubSub Message Schema</a>.</li>
@@ -1627,23 +1628,30 @@ is set):</p>
   attributes: <code>user_agent</code>, <code>x_forwarded_for</code>. <code>x_forwarded_for</code> should hold
   only the client IP; if it has more than one entry, the decoder drops the
   last two as load balancer IPs. <code>submission_timestamp</code> is stamped by the
-  decoder from Pub/Sub's publishTime if not already set.</li>
+  decoder from Pub/Sub's publishTime if not already set, so an existing
+  value is preserved on replay.</li>
 </ul>
 <h2 id="data-flow">Data Flow</h2>
 <ol>
 <li>Consume messages from the job's input Pub/Sub topic (see <a href="#deployment-topology">Deployment
    topology</a>)</li>
-<li>Deduplicate message by <code>uri</code> (which generally contains <code>docId</code>)</li>
-<li>Disabled for stub-installer, which does not include a UUID in the URI</li>
 <li>Perform GeoIP lookup and drop <code>x_forwarded_for</code> and <code>remote_addr</code> and
    optionally <code>geo_city</code> based on population</li>
+<li>If <code>x_ingestion_client_ip</code> is a valid IP (request came through the Fastly
+     WAF), every <code>x_forwarded_for</code> entry after the last occurrence of that IP
+     is removed; if the IP is not in <code>x_forwarded_for</code>, the last entry is
+     removed and the client IP appended. <code>geoip_skip_entries</code> from the pipeline
+     metadata then drops further trailing entries, and <code>x_ingestion_client_ip</code>
+     is removed</li>
 <li>Parse the <code>uri</code> attribute to determine document type, etc.</li>
-<li>Decode the body from base64, optionally decompress, and parse as JSON</li>
+<li>Decode the body from base64, optionally decompress, reject payloads larger
+   than 8 MB, and parse as JSON</li>
 <li>Scrub the message, checking the content against a list of known signatures
    that should cause the message to be dropped as toxic, sent to error output,
    or to have specific fields redacted</li>
 <li>Validate the schema of the body</li>
 <li>Extract user agent information and drop <code>user_agent</code></li>
+<li>Normalize attributes (<code>normalized_channel</code>, <code>normalized_os</code>, etc.)</li>
 <li>Sanitize metadata based on per-document type configuration</li>
 <li>Add metadata fields to message</li>
 <li>Write message to the job's PubSub decoded topic (<code>&lt;family&gt;-decoded</code>)</li>
@@ -1656,10 +1664,7 @@ parameterized by topic arguments and the <code>--logIngestionEnabled</code> /
 <code>--directPubsubEnabled</code> flags.</p>
 <h3 id="decoding-errors">Decoding Errors</h3>
 <p>All messages that are rejected at any step of the Data Flow above will be
-forwarded to a PubSub error topic for backfill and monitoring purposes.
-If we determine that a message has already been successfully processed
-based on <code>docId</code>, we drop the duplicated body and publish just the metadata
-to the error topic.</p>
+forwarded to a PubSub error topic for backfill and monitoring purposes.</p>
 <h4 id="error-message-schema">Error message schema</h4>
 <p>The message that failed decoding, with several additional attributes:</p>
 <pre><code>...
@@ -1693,7 +1698,13 @@ required group attributes {
   optional string geo_country                // from geoip lookup
   optional string geo_subdivision1           // from geoip lookup
   optional string geo_subdivision2           // from geoip lookup
+  optional string geo_dma_code               // from geoip lookup
+  optional string geo_db_version             // from geoip lookup
+  optional string client_compression         // from payload decompression
   optional string geo_city                   // from geoip lookup
+  optional string isp_name                   // from geoip isp lookup
+  optional string isp_organization           // from geoip isp lookup
+  optional string isp_db_version             // from geoip isp lookup
   required string submission_timestamp       // from edge metadata
   optional string date                       // header from client
   optional string dnt                        // header from client
@@ -1729,14 +1740,12 @@ be taken downstream to handle the backfill.</p>
 <p>Deployments should always terminate functional pipelines using the <code>drain</code>
 method, to ensure ack'd messages are fully delivered.</p>
 <h3 id="deduplication">Deduplication</h3>
-<p>Each <code>uri</code> will be allowed through "at least once", and only be
-rejected as a duplicate if we have completed delivery of a message with the
-same <code>uri</code>. We assume that each <code>uri</code> contains a UUID that uniquely identifies
-the document.
+<p>The Decoder does not deduplicate messages (Redis-based deduplication was
+removed in 2021). Deduplication happens downstream in BigQuery: <code>copy_deduplicate</code>
+copies each day from the <code>*_live</code> tables to the <code>*_stable</code> tables and keeps one
+row per <code>document_id</code>.
 "Exactly once" semantics can be applied to derived data sets using SQL in
 BigQuery, and GroupByKey in Beam and Spark.</p>
-<p>Note that deduplication is only provided with a "best effort" quality of service
-using a 10 minute window.</p>
 
 
 

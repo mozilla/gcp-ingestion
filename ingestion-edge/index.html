@@ -1551,8 +1551,10 @@ environment variables:</p>
 <li><code>MINIMUM_DISK_FREE_BYTES</code>: an integer indicating the threshold of free bytes
   on the filesystem where <code>QUEUE_PATH</code> is mounted below which <code>/__heartbeat__</code>
   will fail, defaults to <code>0</code> which disables the check</li>
-<li><code>METADATA_HEADERS</code>: a JSON list of headers to preserve as PubSub message
-  attributes, defaults to <code>["Content-Length", "Date", "DNT", "User-Agent", "X-Forwarded-For", "X-Pingsender-Version", "X-Pipeline-Proxy", "X-Debug-ID", "X-Telemetry-Agent", "X-Source-Tags", "X-Foxsec-IP-Reputation", "X-Ingestion-Client-IP", "X-LB-Tags"]</code>;
+<li>Metadata headers: the list of headers to preserve as PubSub message
+  attributes is no longer an environment variable. It is loaded from
+  <code>metadata_headers.json</code>, so changing it requires rebuilding the image.
+  The list is <code>["Content-Length", "Date", "DNT", "User-Agent", "X-Forwarded-For", "X-Pingsender-Version", "X-Pipeline-Proxy", "X-Debug-ID", "X-Foxsec-IP-Reputation", "X-Ingestion-Client-IP", "X-LB-Tags", "X-Source-Tags", "X-Telemetry-Agent"]</code>;
   the message attribute name will be the header name in lowercase and with <code>-</code>
   converted to <code>_</code></li>
 <li><code>PUBLISH_TIMEOUT_SECONDS</code>: a float indicating the maximum number of seconds
@@ -1571,6 +1573,11 @@ environment variables:</p>
   require tuning</li>
 <li><code>FLUSH_SLEEP_SECONDS</code>: a float indicating the number of seconds waited
   between flush attempts, defaults to 1 second and may require tuning</li>
+<li><code>LOG_LEVEL</code>: the log verbosity, defaults to <code>DEBUG</code>, and the value is
+  converted to uppercase</li>
+<li><code>GUNICORN_MAX_REQUESTS</code>: optional, used by the production container, which
+  runs <code>gunicorn</code> with <code>uvicorn.workers.UvicornWorker</code>, to recycle workers
+  after this many requests, defaults to <code>0</code> which means no limit</li>
 </ul>
 <h2 id="testing">Testing</h2>
 <p>Run tests with <code>docker-compose</code> or <code>pytest</code> wrappers</p>
@@ -1636,7 +1643,7 @@ docker-compose run --rm test bin/pytest tests/load
 # pytest
 ./bin/pytest tests/load
 </code></pre>
-<p>Load test options (from <code>./bin/test -h</code>)</p>
+<p>Load test options (from <code>./bin/pytest tests/load -h</code>)</p>
 <pre><code class="language-plain">  --min-success-rate=MIN_SUCCESS_RATE
                         Minimum 200 responses per non-200 response to require
                         during --test-period, default is 1000 (0.1% errors)
