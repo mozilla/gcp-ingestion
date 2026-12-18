@@ -13,20 +13,27 @@ and insert them into BigQuery. Send errors to another configurable location.
 This was originally executed as an Apache Beam job. For loading messages from
 PubSub into BigQuery, that job is deprecated and has been replaced by
 `ingestion-sink`, a custom Java application running on GKE, which is now the
-production implementation.
+production implementation. `ingestion-sink` is configured entirely via
+environment variables; see the [ingestion-sink documentation](../ingestion-sink/index.md).
 
 ### Configuration
 
 Require configuration for:
 
 - The input PubSub topic, Cloud Storage location, or BigQuery table
+  (`ingestion-sink` supports PubSub input only)
 - The route map from PubSub message attributes to output BigQuery table
+  (in `ingestion-sink`, `OUTPUT_TABLE` with `${attribute}` placeholders such
+  as `${document_namespace}.${document_type}`; attribute values have `-`
+  converted to `_`, `document_namespace` and `document_type` are snake-cased,
+  and a message missing a referenced attribute fails with
+  `IllegalArgumentException`)
 - The error output PubSub topic, Cloud Storage location, or BigQuery table
 
 Accept optional configuration for:
 
 - The fallback output PubSub topic for messages with no route
-- The output mode for BigQuery, default to `mixed`
+- The output mode for BigQuery, default to `streaming`
 - List of document types to opt in to streaming when running in `mixed`
   output mode
 - List of document types to opt in to strict schema validation via
@@ -34,6 +41,17 @@ Accept optional configuration for:
   in `additional_properties`
 - The triggering frequency for writing to BigQuery, when output mode is
   `file_loads`
+
+In `ingestion-sink`, `file_loads` mode writes `.ndjson` files to Cloud Storage
+and publishes a notification per blob to PubSub. Separate sink instances
+consume the notifications and run BigQuery load jobs. `mixed` mode uses both
+streaming inserts and load jobs and requires `OUTPUT_BUCKET`; it uses
+`OUTPUT_TOPIC` for notifications if set, otherwise each instance submits its own
+load jobs.
+
+Load job blobs are deleted after loading (the delete mode is `always` or
+`onSuccess`), and the Cloud Storage bucket is expected to have a 7-day
+expiration policy.
 
 ### Coerce Types
 
@@ -49,6 +67,10 @@ Support the following logical transformations:
   field is a repeated `STRUCT<key, value>`
 - Transform complex types to JSON strings when the destination field
   in BigQuery expects a string
+
+In `ingestion-sink`, coercion and `additional_properties` are implemented by
+`PubsubMessageToObjectNode` when `OUTPUT_FORMAT=payload`, which requires
+`SCHEMAS_LOCATION` (a gzipped tar of BigQuery schemas).
 
 ### Accumulate Unknown Values As `additional_properties`
 
@@ -72,6 +94,10 @@ Errors when writing to BigQuery via streaming inserts are returned as a
 `PCollection` via the `getFailedInserts` method.
 Use `InsertRetryPolicy.retryTransientErrors` when writing to BigQuery so that
 retries are handled automatically and all errors returned are non-transient.
+
+In `ingestion-sink`, streaming inserts use `insertAll` with
+`setIgnoreUnknownValues(true)` and `setSkipInvalidRows(true)`, and per-row
+errors are thrown as `BigQueryErrors`.
 
 #### Error Message Schema
 

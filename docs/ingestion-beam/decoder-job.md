@@ -19,9 +19,14 @@ for the ingestion sources and wire formats in more detail.
 
 ## Transforms
 
-These transforms are currently executed against each message in order.
+These transforms are currently executed against each message in roughly the order
+below, except that Parse URI is applied first without failures, and its failures are
+added later, after the geo lookup steps.
 
 ### Parse Proxy
+
+Parse Proxy and the geo lookups run before any message can reach the error output, so
+that IP addresses are removed from error messages (see issue 1096).
 
 1. Remove the last two values from `x_forwarded_for` (a Google load balancer IP added by nginx,
    and a forwarding rule IP added by the Google load balancer)
@@ -43,6 +48,11 @@ These transforms are currently executed against each message in order.
      hops isn't fixed. A client whose nearest POP is the shield POP connects to it directly,
      so only one Fastly IP is added and `geoip_skip_entries: 2` drops the real client IP.
      Keep this in mind when adding new apps that proxy telemetry
+1. Count OHTTP monitoring metrics based on the `uploader_capabilities` in the pipeline
+   metadata for the document type:
+   - `ohttp_declared`: the ping declares the `ohttp` uploader capability
+   - `ohttp_declared_direct_submission`: the ping declares the `ohttp` capability but
+     still carries `user_agent`
 1. Remove the `x_ingestion_client_ip` and `remote_addr` attributes
 
 ### GeoIsp Lookup
@@ -62,6 +72,8 @@ This step does not remove `x_forwarded_for`; that happens in GeoIP Lookup.
 
 ### GeoIP Lookup
 
+1. Skip the message if the `geo_country` attribute is already set (e.g. when reprocessing
+   from error output)
 1. Extract `ip` from the `x_forwarded_for` attribute
    - use the third-to-last value (since the second-to-last value is a forwarding rule IP added by
      Google load balancer, and the last value is a Google load balancer IP added by nginx)
@@ -73,6 +85,7 @@ This step does not remove `x_forwarded_for`; that happens in GeoIP Lookup.
       or `city.geo_name_id` is in the configured `cities15000.txt`
    1. Extract `subdivisions[0].iso_code` as `geo_subdivision1`
    1. Extract `subdivisions[1].iso_code` as `geo_subdivision2`
+   1. Also set `geo_dma_code` and `geo_db_version`
 1. Remove the `x_forwarded_for` and `remote_addr` attributes
 1. Remove any `null` values added to attributes
 
@@ -85,6 +98,21 @@ configured error output.
 
 Attempt to decompress payload with gzip, on failure pass the message through
 unmodified.
+
+### Extract IP From LogEntry
+
+Only with `--logIngestionEnabled=true`. Move `jsonPayload.Fields.ip_address` into the
+`x_forwarded_for` attribute and remove it from the payload. Messages that already have
+`submission_timestamp` or `x_forwarded_for` are skipped. The GeoIsp and GeoIP lookups are
+then run again on the result.
+
+### Stamp Submission Timestamp
+
+Only with `--directPubsubEnabled=true`.
+
+1. Require the `document_namespace`, `document_type`, `document_version` and `document_id`
+   attributes; messages missing any of them are routed to the error output
+1. If `submission_timestamp` is absent, set it from the Pub/Sub publish time
 
 ### Parse Payload
 
@@ -116,7 +144,7 @@ but with a few extra flags:
 - `-Dexec.mainClass=com.mozilla.telemetry.Decoder`
   - For Dataflow Flex Templates, change the `docker-compose` build argument to
     `--build-arg FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.mozilla.telemetry.Decoder`
-- `--geoCityDatabase=/path/to/GeoIP2-City.mmdb`
+- `--geoCityDatabase=/path/to/GeoIP2-City.mmdb` (required)
 - `--geoCityFilter=/path/to/cities15000.txt` (optional)
 - `--geoIspDatabase=/path/to/GeoIP2-ISP.mmdb` (required)
 

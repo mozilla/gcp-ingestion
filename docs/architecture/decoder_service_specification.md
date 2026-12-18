@@ -19,7 +19,8 @@ and topics in
 
 Each decoder instance accepts one input wire format, selected at deploy time via the
 `--logIngestionEnabled` and `--directPubsubEnabled` flags (defaulting to Edge if neither
-is set):
+is set). The two flags are mutually exclusive; setting both causes the job to
+fail at startup:
 
 - Edge (HTTP) - default, messages from `ingestion-edge`. See
   [Edge Service PubSub Message Schema](edge_service_specification.md#pubsub-message-schema).
@@ -34,23 +35,30 @@ is set):
   attributes: `user_agent`, `x_forwarded_for`. `x_forwarded_for` should hold
   only the client IP; if it has more than one entry, the decoder drops the
   last two as load balancer IPs. `submission_timestamp` is stamped by the
-  decoder from Pub/Sub's publishTime if not already set.
+  decoder from Pub/Sub's publishTime if not already set, so an existing
+  value is preserved on replay.
 
 ## Data Flow
 
 1. Consume messages from the job's input Pub/Sub topic (see [Deployment
    topology](#deployment-topology))
-1. Deduplicate message by `uri` (which generally contains `docId`)
-   - Disabled for stub-installer, which does not include a UUID in the URI
 1. Perform GeoIP lookup and drop `x_forwarded_for` and `remote_addr` and
    optionally `geo_city` based on population
+   - If `x_ingestion_client_ip` is a valid IP (request came through the Fastly
+     WAF), every `x_forwarded_for` entry after the last occurrence of that IP
+     is removed; if the IP is not in `x_forwarded_for`, the last entry is
+     removed and the client IP appended. `geoip_skip_entries` from the pipeline
+     metadata then drops further trailing entries, and `x_ingestion_client_ip`
+     is removed
 1. Parse the `uri` attribute to determine document type, etc.
-1. Decode the body from base64, optionally decompress, and parse as JSON
+1. Decode the body from base64, optionally decompress, reject payloads larger
+   than 8 MB, and parse as JSON
 1. Scrub the message, checking the content against a list of known signatures
    that should cause the message to be dropped as toxic, sent to error output,
    or to have specific fields redacted
 1. Validate the schema of the body
 1. Extract user agent information and drop `user_agent`
+1. Normalize attributes (`normalized_channel`, `normalized_os`, etc.)
 1. Sanitize metadata based on per-document type configuration
 1. Add metadata fields to message
 1. Write message to the job's PubSub decoded topic (`<family>-decoded`)
@@ -67,9 +75,6 @@ parameterized by topic arguments and the `--logIngestionEnabled` /
 
 All messages that are rejected at any step of the Data Flow above will be
 forwarded to a PubSub error topic for backfill and monitoring purposes.
-If we determine that a message has already been successfully processed
-based on `docId`, we drop the duplicated body and publish just the metadata
-to the error topic.
 
 #### Error message schema
 
@@ -113,7 +118,13 @@ required group attributes {
   optional string geo_country                // from geoip lookup
   optional string geo_subdivision1           // from geoip lookup
   optional string geo_subdivision2           // from geoip lookup
+  optional string geo_dma_code               // from geoip lookup
+  optional string geo_db_version             // from geoip lookup
+  optional string client_compression         // from payload decompression
   optional string geo_city                   // from geoip lookup
+  optional string isp_name                   // from geoip isp lookup
+  optional string isp_organization           // from geoip isp lookup
+  optional string isp_db_version             // from geoip isp lookup
   required string submission_timestamp       // from edge metadata
   optional string date                       // header from client
   optional string dnt                        // header from client
@@ -157,12 +168,9 @@ method, to ensure ack'd messages are fully delivered.
 
 ### Deduplication
 
-Each `uri` will be allowed through "at least once", and only be
-rejected as a duplicate if we have completed delivery of a message with the
-same `uri`. We assume that each `uri` contains a UUID that uniquely identifies
-the document.
+The Decoder does not deduplicate messages (Redis-based deduplication was
+removed in 2021). Deduplication happens downstream in BigQuery: `copy_deduplicate`
+copies each day from the `*_live` tables to the `*_stable` tables and keeps one
+row per `document_id`.
 "Exactly once" semantics can be applied to derived data sets using SQL in
 BigQuery, and GroupByKey in Beam and Spark.
-
-Note that deduplication is only provided with a "best effort" quality of service
-using a 10 minute window.

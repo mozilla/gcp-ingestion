@@ -56,8 +56,10 @@ environment variables:
 - `MINIMUM_DISK_FREE_BYTES`: an integer indicating the threshold of free bytes
   on the filesystem where `QUEUE_PATH` is mounted below which `/__heartbeat__`
   will fail, defaults to `0` which disables the check
-- `METADATA_HEADERS`: a JSON list of headers to preserve as PubSub message
-  attributes, defaults to `["Content-Length", "Date", "DNT", "User-Agent", "X-Forwarded-For", "X-Pingsender-Version", "X-Pipeline-Proxy", "X-Debug-ID", "X-Telemetry-Agent", "X-Source-Tags", "X-Foxsec-IP-Reputation", "X-Ingestion-Client-IP", "X-LB-Tags"]`;
+- Metadata headers: the list of headers to preserve as PubSub message
+  attributes is no longer an environment variable. It is loaded from
+  `metadata_headers.json`, so changing it requires rebuilding the image.
+  The list is `["Content-Length", "Date", "DNT", "User-Agent", "X-Forwarded-For", "X-Pingsender-Version", "X-Pipeline-Proxy", "X-Debug-ID", "X-Foxsec-IP-Reputation", "X-Ingestion-Client-IP", "X-LB-Tags", "X-Source-Tags", "X-Telemetry-Agent"]`;
   the message attribute name will be the header name in lowercase and with `-`
   converted to `_`
 - `PUBLISH_TIMEOUT_SECONDS`: a float indicating the maximum number of seconds
@@ -76,6 +78,11 @@ environment variables:
   require tuning
 - `FLUSH_SLEEP_SECONDS`: a float indicating the number of seconds waited
   between flush attempts, defaults to 1 second and may require tuning
+- `LOG_LEVEL`: the log verbosity, defaults to `DEBUG`, and the value is
+  converted to uppercase
+- `GUNICORN_MAX_REQUESTS`: optional, used by the production container, which
+  runs `gunicorn` with `uvicorn.workers.UvicornWorker`, to recycle workers
+  after this many requests, defaults to `0` which means no limit
 
 ## Testing
 
@@ -164,7 +171,7 @@ docker-compose run --rm test bin/pytest tests/load
 ./bin/pytest tests/load
 ```
 
-Load test options (from `./bin/test -h`)
+Load test options (from `./bin/pytest tests/load -h`)
 
 ```plain
   --min-success-rate=MIN_SUCCESS_RATE
