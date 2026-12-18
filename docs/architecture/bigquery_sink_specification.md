@@ -25,8 +25,9 @@ Require configuration for:
 - The route map from PubSub message attributes to output BigQuery table
   (in `ingestion-sink`, `OUTPUT_TABLE` with `${attribute}` placeholders such
   as `${document_namespace}.${document_type}`; attribute values have `-`
-  converted to `_` and are snake-cased, and placeholders need defaults like
-  `${attr:-default}` or startup fails)
+  converted to `_`, `document_namespace` and `document_type` are snake-cased,
+  and a message missing a referenced attribute fails with
+  `IllegalArgumentException`)
 - The error output PubSub topic, Cloud Storage location, or BigQuery table
 
 Accept optional configuration for:
