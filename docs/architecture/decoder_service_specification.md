@@ -176,10 +176,10 @@ input. The attribute is set at deploy time with `--pubsubIdAttribute`
 (`uri` for Edge input). This is not the Redis-based deduplication, which was
 removed in 2021.
 
-Each `uri` will be allowed through "at least once", and only be
-rejected as a duplicate if we have completed delivery of a message with the
-same `uri`. We assume that each `uri` contains a UUID that uniquely identifies
-the document.
+Each `uri` will be allowed through "at least once". A message is dropped as a
+duplicate if a message with the same `uri` was already received within the
+deduplication window. We assume that each `uri` contains a UUID that uniquely
+identifies the document.
 "Exactly once" semantics can be applied to derived data sets using SQL in
 BigQuery, and GroupByKey in Beam and Spark.
 
