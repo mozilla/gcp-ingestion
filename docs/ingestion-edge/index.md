@@ -78,7 +78,8 @@ environment variables:
   require tuning
 - `FLUSH_SLEEP_SECONDS`: a float indicating the number of seconds waited
   between flush attempts, defaults to 1 second and may require tuning
-- `LOG_LEVEL`: the log verbosity, defaults to `DEBUG`, value is uppercased
+- `LOG_LEVEL`: the log verbosity, defaults to `DEBUG`, and the value is
+  converted to uppercase
 - `GUNICORN_MAX_REQUESTS`: optional, used by the production container, which
   runs `gunicorn` with `uvicorn.workers.UvicornWorker`, to recycle workers
   after this many requests, defaults to `0` which means no limit
