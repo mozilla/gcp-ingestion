@@ -77,15 +77,17 @@ This step does not remove `x_forwarded_for`; that happens in GeoIP Lookup.
 1. Extract `ip` from the `x_forwarded_for` attribute
    - use the third-to-last value (since the second-to-last value is a forwarding rule IP added by
      Google load balancer, and the last value is a Google load balancer IP added by nginx)
+1. Set `geo_db_version` to the build date of the configured `GeoIP2City.mmdb`; this is
+   set whenever `x_forwarded_for` is present, even if the steps below fail
 1. Execute the following steps until one fails and ignore the exception
    1. Parse `ip` using `InetAddress.getByName`
    1. Lookup `ip` in the configured `GeoIP2City.mmdb`
    1. Extract `country.iso_code` as `geo_country`
    1. Extract `city.name` as `geo_city` if `cities15000.txt` is not configured
-      or `city.geo_name_id` is in the configured `cities15000.txt`
+      or `city.geo_name_id` is in the configured `cities15000.txt`, and under the
+      same condition extract `location.metro_code` as `geo_dma_code`
    1. Extract `subdivisions[0].iso_code` as `geo_subdivision1`
    1. Extract `subdivisions[1].iso_code` as `geo_subdivision2`
-   1. Also set `geo_dma_code` and `geo_db_version`
 1. Remove the `x_forwarded_for` and `remote_addr` attributes
 1. Remove any `null` values added to attributes
 
