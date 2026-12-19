@@ -69,3 +69,17 @@ updates:
       - "mozilla/deploy-actions*"
   labels:
   - dependencies
+- package-ecosystem: docker
+  directory: /ingestion-beam
+  allow:
+  # Only the flex template launcher base image, not the maven build stage
+  - dependency-name: "*java11-template-launcher-base"
+  # Google publishes new tags almost daily. Each bump redeploys every Dataflow job,
+  # so check monthly and skip tags younger than two weeks.
+  schedule:
+    interval: monthly
+  cooldown:
+    default-days: 14
+  labels:
+  - dependencies
+  - ingestion-beam
