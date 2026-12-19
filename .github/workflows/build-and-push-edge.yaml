@@ -13,7 +13,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: mozilla/deploy-actions/.github/workflows/build-and-push.yml@d57875ce343a114e5287b8033a8590e4d473dffe  # v6.10.2
+    uses: mozilla/deploy-actions/.github/workflows/build-and-push.yml@11ebcff80de7f34b74d827d1a43d983f69498fed  # v6.11.0
     with:
       # The artifact-writer service account only trusts jobs in the `build` environment.
       environment: build
