@@ -53,6 +53,8 @@ fail at startup:
      removed and the client IP appended. `geoip_skip_entries` from the pipeline
      metadata then drops further trailing entries, and `x_ingestion_client_ip`
      is removed
+   - Also performs an ISP lookup to populate `isp_name`, `isp_organization`,
+     and `isp_db_version` from the client IP
 1. Parse the `uri` attribute to determine document type, etc.
 1. Decode the body from base64, optionally decompress, reject payloads larger
    than 8 MB, and parse as JSON
