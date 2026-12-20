@@ -135,8 +135,12 @@ attribute, drop any nulls, and remove `user_agent` from attributes.
 
 ### Write Metadata Into the Payload
 
-Add a nested `metadata` field and several `normalized_*` attributes into the
-payload body.
+A separate `NormalizeAttributes` transform first derives `normalized_channel`,
+`normalized_os`, `normalized_os_version`, `normalized_app_name`, and
+`normalized_country_code` attributes from `app_update_channel`, `os`,
+`os_version`, `app_name`, and `geo_country` respectively. This step then adds a
+nested `metadata` field containing all attributes, including the `normalized_*`
+ones, into the payload body.
 
 ## Executing
 
