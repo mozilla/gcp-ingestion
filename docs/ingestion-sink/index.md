@@ -47,6 +47,17 @@ and `BIG_QUERY_DEFAULT_PROJECT`; see
 [`SinkConfig.java`](https://github.com/mozilla/gcp-ingestion/blob/main/ingestion-sink/src/main/java/com/mozilla/telemetry/ingestion/sink/config/SinkConfig.java)
 for the full list.
 
+Defaults for some commonly tuned variables (from `SinkConfig.java`) are:
+
+- `STREAMING_BATCH_MAX_BYTES`: 6MB
+- `STREAMING_BATCH_MAX_MESSAGES`: 10,000
+- `STREAMING_BATCH_MAX_DELAY`: 1s
+- `BATCH_MAX_BYTES`: 15MB
+- `BATCH_MAX_MESSAGES`: 1,000,000
+- `BATCH_MAX_DELAY`: 1m
+- `LOAD_MAX_BYTES`: 100GB
+- `LOAD_MAX_FILES`: 10,000
+
 ## Output Specification
 
 Depending on the environment variables provided, the application will
