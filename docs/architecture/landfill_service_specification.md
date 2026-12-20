@@ -25,3 +25,8 @@ within 5 minutes of the batch window closing.
 
 Only acknowledge messages in the PubSub topic subscription after delivery to
 BigQuery.
+
+### Retries
+
+Retry transient errors (e.g. transient failures writing to BigQuery)
+indefinitely with exponential backoff.
