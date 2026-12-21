@@ -232,7 +232,10 @@ public class ParseProxyTest extends TestWithDeterministicJson {
   public void testClientTlsReplacesLbTags() {
     final List<String> input = Arrays.asList(//
         // via fastly: the load balancer only sees fastly's tls connection
-        "{\"attributeMap\":{\"x_ingestion_client_tls\":\"TLSv1, ECDHE-RSA-AES128-SHA\"" //
+        "{\"attributeMap\":{\"x_ingestion_client_tls\":\"TLSv1, c013\"" //
+            + ",\"x_lb_tags\":\"TLSv1.3, 1302, v2\"},\"payload\":\"\"}",
+        // via fastly, http/3 from the client
+        "{\"attributeMap\":{\"x_ingestion_client_tls\":\"QUIC, \"" //
             + ",\"x_lb_tags\":\"TLSv1.3, 1302, v2\"},\"payload\":\"\"}",
         // via fastly, plain http from the client
         "{\"attributeMap\":{\"x_ingestion_client_tls\":\", \"" //
@@ -244,8 +247,9 @@ public class ParseProxyTest extends TestWithDeterministicJson {
         "{\"attributeMap\":{\"x_lb_tags\":\"TLSv1.2, c02f, v2\"},\"payload\":\"\"}");
 
     final List<String> expected = Arrays.asList(//
-        "{\"attributeMap\":{\"x_lb_tags\":\"TLSv1, ECDHE-RSA-AES128-SHA, v3\"},\"payload\":\"\"}",
-        "{\"attributeMap\":{\"x_lb_tags\":\", , v3\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_lb_tags\":\"TLSv1, c013, v2\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_lb_tags\":\"QUIC, , v2\"},\"payload\":\"\"}",
+        "{\"attributeMap\":{\"x_lb_tags\":\", , v2\"},\"payload\":\"\"}",
         "{\"attributeMap\":{\"x_lb_tags\":\"TLSv1.2, c02f, v2\"},\"payload\":\"\"}",
         "{\"attributeMap\":{\"x_lb_tags\":\"TLSv1.2, c02f, v2\"},\"payload\":\"\"}");
 
