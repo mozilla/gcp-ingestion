@@ -13,7 +13,8 @@ and insert them into BigQuery. Send errors to another configurable location.
 This was originally executed as an Apache Beam job. For loading messages from
 PubSub into BigQuery, that job is deprecated and has been replaced by
 `ingestion-sink`, a custom Java application running on GKE, which is now the
-production implementation. `ingestion-sink` is configured entirely via
+production implementation (merges to `main` are deployed automatically via
+Argo CD). `ingestion-sink` is configured entirely via
 environment variables; see the [ingestion-sink documentation](../ingestion-sink/index.md).
 Its behavior is selected through `OUTPUT_FORMAT` and `OUTPUT_TABLE`:
 `OUTPUT_FORMAT=payload` is used for `*_live` tables, `raw` (the default) is used
