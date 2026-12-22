@@ -70,6 +70,14 @@ The job is configured at certain steps to catch runtime exceptions and write the
 
 Options specific to this job are found in https://github.com/mozilla/gcp-ingestion/blob/main/ingestion-beam/src/main/java/com/mozilla/telemetry/contextualservices/ContextualServicesReporterOptions.java
 
+Options and defaults include:
+
+- `allowedNamespaces` (default `contextual-services`)
+- `reportingEnabled` (default true) and `logReportingUrls` (default true)
+- `clickSpikeWindowDuration` (3m) and `clickSpikeThreshold` (10)
+- `impressionSpikeWindowDuration` (3m) and `impressionSpikeThreshold` (20)
+- `limitLegacyDesktopVersion` (default false)
+
 ### Test Deployment
 
 This job can be deployed in a sandbox project for testing. The `contextual-services-dev` project is currently used for this purpose.
