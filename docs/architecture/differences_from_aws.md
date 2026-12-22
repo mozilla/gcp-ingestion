@@ -3,6 +3,9 @@
 This document explains how GCP Ingestion differs from the [AWS Data Platform
 Architecture](https://mana.mozilla.org/wiki/display/SVCOPS/Telemetry+-+Data+Pipeline+Architecture).
 
+The edge migration is complete and AWS Edge, Kafka and Hindsight have been
+retired, so this page is kept as historical context.
+
 ## Replace Heka Framed Protobuf with newline delimited JSON
 
 Heka framed protobuf requires special code to read and write. Newline delimited
