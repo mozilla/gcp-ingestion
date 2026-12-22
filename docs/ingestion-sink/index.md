@@ -48,6 +48,13 @@ the `STREAMING_BATCH_*` settings; see
 [`SinkConfig.java`](https://github.com/mozilla/gcp-ingestion/blob/main/ingestion-sink/src/main/java/com/mozilla/telemetry/ingestion/sink/config/SinkConfig.java)
 for the full list.
 
+Batching defaults, per the comments in `SinkConfig.java`: streaming batches are
+6 MB, 10,000 messages, or 1 s; load (`BATCH_MAX_*`) batches are 15 MB,
+1,000,000 messages, or 1 m, with `LOAD_MAX_BYTES` of 100 GB and `LOAD_MAX_FILES`
+of 10,000. `BATCH_MAX_BYTES` has to stay well below `MAX_OUTSTANDING_REQUEST_BYTES`
+(default 30 MB), otherwise batches never fill and every batch waits for
+`BATCH_MAX_DELAY`.
+
 ## Output Specification
 
 Depending on the environment variables provided, the application will
