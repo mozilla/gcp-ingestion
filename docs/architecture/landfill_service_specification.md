@@ -30,6 +30,10 @@ In `ingestion-sink`, batch splitting is configurable. Defaults:
 Accept a configuration for batch window size. Deliver batches to BigQuery
 within 5 minutes of the batch window closing.
 
+The `ingestion-sink` code comments set total pipeline delay goals of under 1
+minute (ideally under 10 seconds) for streamed messages, and under 1 hour
+(ideally under 10 minutes) for non-streamed messages.
+
 ## Other Considerations
 
 ### Message Acks
