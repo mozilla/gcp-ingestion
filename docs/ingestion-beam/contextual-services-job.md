@@ -50,7 +50,7 @@ This is where the URLs used for reporting events are built. The `reporting_url` 
 
 ### `LabelSpikes`
 
-This step counts the number of click events (and, separately, impression events) per client (using the `context_id` attribute) in a time interval. This transform uses Beam’s state and timers; a state and a timer is maintained for every client. The state is a list of recent timestamps of clicks from the current client and the timer will clear the state if there are no recent clicks from the client. If the number of elements in the list exceeds the set threshold, any additional clicks will be marked with a `click-status`. Because a state needs to be maintained per client, the memory required for this step increases with the number of unique clients.
+This step counts the number of click events and, separately, impression events per client (using the `context_id` attribute) in a time interval. This transform uses Beam’s state and timers; for each event type, a state and a timer are maintained for every client. The state is a list of recent timestamps of events from the current client and the timer will clear the state if there are no recent events from the client. If the number of elements in the list exceeds the set threshold, any additional events will be marked in the reporting URL, using the `click-status` query parameter for clicks and `custom-data` for impressions. Because a state needs to be maintained per client, the memory required for this step increases with the number of unique clients.
 
 ### `AggregateImpressions`
 
