@@ -43,7 +43,8 @@ delimited JSON in the order they are received. Supported test outputs:
 All configuration is controlled by environment variables. Additional
 environment variables are available for tuning behavior not covered below,
 including `OUTPUT_PARALLELISM`, `OUTPUT_MAX_ATTEMPTS`, `OUTPUT_COMPRESSION`,
-and `BIG_QUERY_DEFAULT_PROJECT`; see
+`BIG_QUERY_DEFAULT_PROJECT`, `ENABLE_OPEN_CENSUS`, the `LOAD_*` settings, and
+the `STREAMING_BATCH_*` settings; see
 [`SinkConfig.java`](https://github.com/mozilla/gcp-ingestion/blob/main/ingestion-sink/src/main/java/com/mozilla/telemetry/ingestion/sink/config/SinkConfig.java)
 for the full list.
 
