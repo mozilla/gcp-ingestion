@@ -60,7 +60,7 @@ A Beam `IntervalWindow` is used to group by impressions together based on the pr
 
 ### `SendRequest`
 
-This step sends a HTTP GET request to the URL specified by the `reporting_url` attribute in the message. To keep track of requests sent by the job for debugging purposes, successful requests will throw a `RequestContentException` which will add them to the BigQuery error table (see below).
+This step sends a HTTP GET request to the URL specified by the `reporting_url` attribute in the message. To keep track of requests sent by the job for debugging purposes, successful requests will throw a `RequestContentException` which will add them to the BigQuery error table (see below). Redirects are not followed, a redirect or non-2xx response counts as a failure, and requests are not retried.
 
 ### BigQuery Error Table
 
