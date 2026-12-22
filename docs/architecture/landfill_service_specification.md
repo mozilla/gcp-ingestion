@@ -12,7 +12,9 @@ certain size, if possible.
 
 ### Implementation
 
-Execute this as a custom Java application running on GKE.
+Execute this as a custom Java application running on GKE. The current implementation is `ingestion-sink`, which reads
+from PubSub and writes to BigQuery; it replaced the Beam job as the production
+implementation for loading from PubSub to BigQuery.
 
 ### Latency
 
