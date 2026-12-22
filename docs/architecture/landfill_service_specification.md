@@ -16,7 +16,6 @@ Execute this as a custom Java application running on GKE. The current implementa
 from PubSub and writes to BigQuery; it replaced the Beam job as the production
 implementation for loading from PubSub to BigQuery.
 
-
 ### Latency
 
 Accept a configuration for batch window size. Deliver batches to BigQuery
