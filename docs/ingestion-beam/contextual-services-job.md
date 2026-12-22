@@ -19,7 +19,7 @@ Search terms handling starts with [log routing configuration in `cloudops-infra`
 and then proceeds with a series of nightly scheduled queries defined under [`search_terms_derived`](https://github.com/mozilla/bigquery-etl/tree/main/sql/moz-fx-data-shared-prod/search_terms_derived) in `bigquery-etl`.
 Additional aggregations for clicks and impressions are defined under [`contextual_services_derived`](https://github.com/mozilla/bigquery-etl/tree/main/sql/moz-fx-data-shared-prod/contextual_services_derived) in `bigquery-etl`.
 
-Some daily aggregate data is shared with an external partner via the [`adm_export`](https://github.com/mozilla/telemetry-airflow/blob/main/dags/adm_export.py) DAG defined in `telemetry-airflow`.
+Some daily aggregate data is shared with an external partner via the [`adm_export`](https://github.com/mozilla/telemetry-airflow/blob/main/dags/adm_export.py) DAG defined in `telemetry-airflow`. The DAG runs daily at 10:00, after `bqetl_search_terms_daily`, and exports `search_terms_derived.adm_daily_aggregates_v1` to an SFTP server.
 
 ## Beam Pipeline Transforms
 
