@@ -16,6 +16,15 @@ Execute this as a custom Java application running on GKE. The current implementa
 from PubSub and writes to BigQuery; it replaced the Beam job as the production
 implementation for loading from PubSub to BigQuery.
 
+### Batch Limits
+
+In `ingestion-sink`, batch splitting is configurable. Defaults:
+
+- `BATCH_MAX_DELAY` 1m, `BATCH_MAX_BYTES` 15 MB, `BATCH_MAX_MESSAGES` 1,000,000
+- `STREAMING_BATCH_MAX_DELAY` 1s, `STREAMING_BATCH_MAX_BYTES` 6 MB,
+  `STREAMING_BATCH_MAX_MESSAGES` 10,000
+- `LOAD_MAX_BYTES` 100 GB, `LOAD_MAX_FILES` 10,000
+
 ### Latency
 
 Accept a configuration for batch window size. Deliver batches to BigQuery
