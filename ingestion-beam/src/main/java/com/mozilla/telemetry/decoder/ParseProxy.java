@@ -71,6 +71,16 @@ public class ParseProxy extends PTransform<PCollection<PubsubMessage>, PCollecti
         clientIp = rawClientIp;
       }
 
+      // Set by the Fastly WAF with the client's TLS version and cipher. Fastly terminates client
+      // TLS, so the x_lb_tags set by Google's load balancer only describe the Fastly -> load
+      // balancer connection; replace them so x_lb_tags keeps describing the client connection.
+      // Fastly sends them in the load balancer's format, so the result looks the same as for direct
+      // requests. The value isn't trimmed, so plain HTTP keeps the ", " shape.
+      final String clientTls = attributes.remove(Attribute.X_INGESTION_CLIENT_TLS);
+      if (StringUtils.isNotBlank(clientTls)) {
+        attributes.put(Attribute.X_LB_TAGS, clientTls + ", v2");
+      }
+
       Optional.ofNullable(attributes.get(Attribute.X_FORWARDED_FOR))
           .map(v -> Arrays.stream(v.split("\\s*,\\s*")).filter(StringUtils::isNotBlank)
               .collect(Collectors.toList()))

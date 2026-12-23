@@ -48,12 +48,16 @@ that IP addresses are removed from error messages (see issue 1096).
      hops isn't fixed. A client whose nearest POP is the shield POP connects to it directly,
      so only one Fastly IP is added and `geoip_skip_entries: 2` drops the real client IP.
      Keep this in mind when adding new apps that proxy telemetry
+1. Replace `x_lb_tags` with `x_ingestion_client_tls` (the client's TLS version and cipher, set by
+   the Fastly WAF) if present, since behind Fastly the load balancer only sees Fastly's TLS
+   connection. Same format as the load balancer's, e.g. `TLSv1.2, c02f, v2`, or `QUIC, , v2` for
+   HTTP/3
 1. Count OHTTP monitoring metrics based on the `uploader_capabilities` in the pipeline
    metadata for the document type:
    - `ohttp_declared`: the ping declares the `ohttp` uploader capability
    - `ohttp_declared_direct_submission`: the ping declares the `ohttp` capability but
      still carries `user_agent`
-1. Remove the `x_ingestion_client_ip` and `remote_addr` attributes
+1. Remove the `x_ingestion_client_ip`, `x_ingestion_client_tls` and `remote_addr` attributes
 
 ### GeoIsp Lookup
 

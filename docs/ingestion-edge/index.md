@@ -59,7 +59,7 @@ environment variables:
 - Metadata headers: the list of headers to preserve as PubSub message
   attributes is no longer an environment variable. It is loaded from
   `metadata_headers.json`, so changing it requires rebuilding the image.
-  The list is `["Content-Length", "Date", "DNT", "User-Agent", "X-Forwarded-For", "X-Pingsender-Version", "X-Pipeline-Proxy", "X-Debug-ID", "X-Foxsec-IP-Reputation", "X-Ingestion-Client-IP", "X-LB-Tags", "X-Source-Tags", "X-Telemetry-Agent"]`;
+  The list is `["Content-Length", "Date", "DNT", "User-Agent", "X-Forwarded-For", "X-Pingsender-Version", "X-Pipeline-Proxy", "X-Debug-ID", "X-Foxsec-IP-Reputation", "X-Ingestion-Client-IP", "X-Ingestion-Client-TLS", "X-LB-Tags", "X-Source-Tags", "X-Telemetry-Agent"]`;
   the message attribute name will be the header name in lowercase and with `-`
   converted to `_`
 - `PUBLISH_TIMEOUT_SECONDS`: a float indicating the maximum number of seconds
