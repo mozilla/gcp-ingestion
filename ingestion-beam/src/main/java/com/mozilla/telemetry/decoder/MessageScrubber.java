@@ -171,6 +171,10 @@ public class MessageScrubber {
       .put("flowerbrowser-crashreporter", "2101146") //
       .put("com-whatsapp", "2101147") //
       .put("org-mozilla-firefoxxx", "2101148") //
+      .put("com-kitsune-x-browser", "2109436") //
+      .put("com-jinxun-liulanqiguasuu", "2109437") //
+      .put("com-hyperdart-browser", "2109439") //
+      .put("org-chaifox-nightly", "no-bug") //
       .build();
 
   private static final Map<KV<String, String>, String> IGNORED_NAMESPACES_AND_DOCTYPES = ImmutableMap
