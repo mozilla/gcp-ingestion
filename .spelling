@@ -1,6 +1,9 @@
 1.5x
 10MB
 11K
+1m
+1s
+3m
 5XX
 a.m.
 ack
@@ -77,6 +80,7 @@ namespace
 namespaces
 natively
 nginx
+non-2xx
 ok
 POC
 Posthog
@@ -94,6 +98,7 @@ S3
 sanitization
 schemas
 SDK
+SFTP
 sharding
 SQLite
 stderr

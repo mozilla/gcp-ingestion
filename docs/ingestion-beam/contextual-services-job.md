@@ -19,7 +19,7 @@ Search terms handling starts with [log routing configuration in `cloudops-infra`
 and then proceeds with a series of nightly scheduled queries defined under [`search_terms_derived`](https://github.com/mozilla/bigquery-etl/tree/main/sql/moz-fx-data-shared-prod/search_terms_derived) in `bigquery-etl`.
 Additional aggregations for clicks and impressions are defined under [`contextual_services_derived`](https://github.com/mozilla/bigquery-etl/tree/main/sql/moz-fx-data-shared-prod/contextual_services_derived) in `bigquery-etl`.
 
-Some daily aggregate data is shared with an external partner via the [`adm_export`](https://github.com/mozilla/telemetry-airflow/blob/main/dags/adm_export.py) DAG defined in `telemetry-airflow`.
+Some daily aggregate data is shared with an external partner via the [`adm_export`](https://github.com/mozilla/telemetry-airflow/blob/main/dags/adm_export.py) DAG defined in `telemetry-airflow`. The DAG runs daily at 10:00, after `bqetl_search_terms_daily`, and exports `search_terms_derived.adm_daily_aggregates_v1` to an SFTP server.
 
 ## Beam Pipeline Transforms
 
@@ -48,9 +48,9 @@ This step attempts to decompress a gzip-compressed payload. This transform is sh
 
 This is where the URLs used for reporting events are built. The `reporting_url` value from the message payload is used as the base URL, then additional query parameters are added based on the message metadata such as the client’s country, region, and OS. The updated `reporting_url` value is put in the message payload and attributes.
 
-### `LabelClickSpikes`
+### `LabelSpikes`
 
-This step counts the number of click events per client (using the `context_id` attribute) in a time interval. This transform uses Beam’s state and timers; a state and a timer is maintained for every client. The state is a list of recent timestamps of clicks from the current client and the timer will clear the state if there are no recent clicks from the client. If the number of elements in the list exceeds the set threshold, any additional clicks will be marked with a `click-status`. Because a state needs to be maintained per client, the memory required for this step increases with the number of unique clients.
+This step counts the number of click events and, separately, impression events per client (using the `context_id` attribute) in a time interval. This transform uses Beam’s state and timers; for each event type, a state and a timer are maintained for every client. The state is a list of recent timestamps of events from the current client and the timer will clear the state if there are no recent events from the client. If the number of elements in the list exceeds the set threshold, any additional events will be marked in the reporting URL, using the `click-status` query parameter for clicks and `custom-data` for impressions. Because a state needs to be maintained per client, the memory required for this step increases with the number of unique clients.
 
 ### `AggregateImpressions`
 
@@ -60,7 +60,7 @@ A Beam `IntervalWindow` is used to group by impressions together based on the pr
 
 ### `SendRequest`
 
-This step sends a HTTP GET request to the URL specified by the `reporting_url` attribute in the message. To keep track of requests sent by the job for debugging purposes, successful requests will throw a `RequestContentException` which will add them to the BigQuery error table (see below).
+This step sends a HTTP GET request to the URL specified by the `reporting_url` attribute in the message. To keep track of requests sent by the job for debugging purposes, successful requests will throw a `RequestContentException` when `--logReportingUrls` is true (the default), which will add them to the BigQuery error table (see below). Redirects are not followed. A redirect or other non-2xx response counts as a failure and is also sent to the error table; failed responses are not retried.
 
 ### BigQuery Error Table
 
@@ -69,6 +69,14 @@ The job is configured at certain steps to catch runtime exceptions and write the
 ### Working with the Beam Job
 
 Options specific to this job are found in https://github.com/mozilla/gcp-ingestion/blob/main/ingestion-beam/src/main/java/com/mozilla/telemetry/contextualservices/ContextualServicesReporterOptions.java
+
+Options and defaults include:
+
+- `allowedNamespaces` (default `contextual-services`)
+- `reportingEnabled` (default true) and `logReportingUrls` (default true)
+- `clickSpikeWindowDuration` (3m) and `clickSpikeThreshold` (10)
+- `impressionSpikeWindowDuration` (3m) and `impressionSpikeThreshold` (20)
+- `limitLegacyDesktopVersion` (default false)
 
 ### Test Deployment
 

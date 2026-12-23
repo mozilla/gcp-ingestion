@@ -12,12 +12,18 @@ certain size, if possible.
 
 ### Implementation
 
-Execute this as a custom Java application running on GKE.
+Execute this as a custom Java application running on GKE. The current implementation is `ingestion-sink`, which reads
+from PubSub and writes to BigQuery; it replaced the Beam job as the production
+implementation for loading from PubSub to BigQuery.
 
 ### Latency
 
 Accept a configuration for batch window size. Deliver batches to BigQuery
 within 5 minutes of the batch window closing.
+
+The `ingestion-sink` code comments set total pipeline delay goals of under 1
+minute (ideally under 10 seconds) for streamed messages, and under 1 hour
+(ideally under 10 minutes) for non-streamed messages.
 
 ## Other Considerations
 

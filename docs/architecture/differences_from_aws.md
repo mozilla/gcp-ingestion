@@ -3,12 +3,16 @@
 This document explains how GCP Ingestion differs from the [AWS Data Platform
 Architecture](https://mana.mozilla.org/wiki/display/SVCOPS/Telemetry+-+Data+Pipeline+Architecture).
 
+The edge migration is complete and AWS Edge, Kafka and Hindsight have been
+retired, so this page is kept as historical context.
+
 ## Replace Heka Framed Protobuf with newline delimited JSON
 
 Heka framed protobuf requires special code to read and write. Newline delimited
 JSON is readable by BigQuery, Dataflow, and Spark using standard libraries. JSON
 doesn't enforce a schema, so it can be used to store data with an incomplete
-schema and be used to backfill missing columns.
+schema and be used to backfill missing columns. The Heka reader and the `heka`
+input type have since been removed from the code (2020-01-24).
 
 ## Replace EC2 Edge with Kubernetes Edge
 

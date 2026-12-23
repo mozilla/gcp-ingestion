@@ -116,6 +116,10 @@ Only with `--directPubsubEnabled=true`.
    attributes; messages missing any of them are routed to the error output
 1. If `submission_timestamp` is absent, set it from the Pub/Sub publish time
 
+### Limit Payload Size
+
+Limit the payload size to 8 MB; failures are routed to the error output.
+
 ### Parse Payload
 
 1. Parse the message body as a `UTF-8` encoded JSON payload
@@ -132,6 +136,12 @@ Only with `--directPubsubEnabled=true`.
 
 Attempt to extract browser, browser version, and os from the `user_agent`
 attribute, drop any nulls, and remove `user_agent` from attributes.
+
+### Sanitize Attributes
+
+Truncate `submission_timestamp` to the `submission_timestamp_granularity` set in the
+pipeline metadata for the document type, and apply any `override_attributes` (set or
+remove attributes) from the pipeline metadata.
 
 ### Write Metadata Into the Payload
 
