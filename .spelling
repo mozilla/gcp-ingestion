@@ -116,6 +116,7 @@ SRE
 Glean.js
 JWK
 cloudops-infra
+dataservices-infra
 LogEntry
 LogEntry-wrapped
 parameterized

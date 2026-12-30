@@ -11,7 +11,7 @@ family has its own `<family>-raw`, `<family>-decoded`, and `<family>-error` topi
 and `stub_installer`. The `structured` family has two more input topics, each served
 by its own decoder job: `structured-logging` (`--logIngestionEnabled=true`) and
 `structured-direct` (`--directPubsubEnabled=true`). Jobs are defined in
-[cloudops-infra projects/beam](https://github.com/mozilla-services/cloudops-infra/tree/master/projects/beam)
+[dataservices-infra ingestion-beam](https://github.com/mozilla/dataservices-infra/tree/main/ingestion-beam)
 and topics in
 [cloudops-infra projects/data-shared](https://github.com/mozilla-services/cloudops-infra/tree/master/projects/data-shared).
 
