@@ -41,3 +41,22 @@ jobs:
       dockerfile_path: ./ingestion-beam/Dockerfile
       docker_build_args: FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.mozilla.telemetry.${{ matrix.class }}
       should_tag_latest: true
+
+  # Writes the spec files for the new images
+  # https://github.com/mozilla/dataservices-infra/tree/main/ingestion-beam/tf/prod-artifacts
+  trigger-spacelift:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: spacelift-io/setup-spacectl@91d4b113113fbf62f1f673ab7459a521a9766a3a  # v2.6.0
+        with:
+          version: v1.30.0
+      - run: |
+          spacectl api 'mutation { runTrigger(stack: "ingestion-beam-prod-artifacts") { id } }'
+        env:
+          SPACELIFT_API_KEY_ENDPOINT: https://mozilla.app.spacelift.io
+          # spacelift_api_key.gcp_ingestion_trigger in global-platform-admin
+          SPACELIFT_API_KEY_ID: ${{ vars.SPACELIFT_API_KEY_ID }}
+          SPACELIFT_API_KEY_OIDC_PROVIDER: github-actions
